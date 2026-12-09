@@ -1,0 +1,40 @@
+name: Build Windows release
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Download Electron runtime
+        shell: pwsh
+        run: |
+          Invoke-WebRequest `
+            -Uri "https://github.com/electron/electron/releases/download/v1.8.2/electron-v1.8.2-win32-x64.zip" `
+            -OutFile "$env:RUNNER_TEMP\electron.zip"
+
+      - name: Build app package
+        shell: pwsh
+        run: ./scripts/package-windows.ps1
+
+      - name: Commit release zip
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          New-Item -ItemType Directory -Force release | Out-Null
+          Move-Item -Force dist\ScratchJr-win64-*.zip release\
+          git add release
+          git commit -m "chore: build Windows release [skip ci]"
+          git push
