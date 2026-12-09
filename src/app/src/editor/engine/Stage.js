@@ -9,10 +9,12 @@ import Events from '../../utils/Events';
 import ScratchAudio from '../../utils/ScratchAudio';
 import Vector from '../../geom/Vector';
 import Page from './Page';
-import {newHTML, newDiv, gn,
+import {
+newHTML, newDiv, gn,
     getIdFor, setProps,
     scaleMultiplier, setCanvasSize,
-    globaly, globalx} from '../../utils/lib';
+    globaly, globalx
+} from '../../utils/lib';
 
 export default class Stage {
     constructor (div) {
@@ -127,6 +129,9 @@ export default class Stage {
         }
         if (isOn) {
             this.loadPageThreads();
+        }
+        if (window.PP_onPageSwitch) {
+            window.PP_onPageSwitch(page);
         }
     }
 
@@ -696,12 +701,14 @@ export default class Stage {
 
     sd () {
         var stg = gn('stage');
-        var mask = newDiv(gn('stageframe'), stg.offsetLeft + 1, stg.offsetTop + 1, 482, 362,
+        var mask = newDiv(
+gn('stageframe'), stg.offsetLeft + 1, stg.offsetTop + 1, 482, 362,
             {
                 position: 'absolute',
                 zIndex: ScratchJr.layerTop + 20,
                 visibility: 'hidden'
-            });
+            }
+);
         mask.setAttribute('id', 'pagemask');
         mask.appendChild(ScratchJr.workingCanvas);
     }
@@ -718,12 +725,14 @@ export default class Stage {
         var stg = gn('stage');
         var w = spr.outline.width;
         var h = spr.outline.height;
-        var mask = newDiv(gn('stageframe'), stg.offsetLeft + 1, stg.offsetTop + 1, w, h,
+        var mask = newDiv(
+gn('stageframe'), stg.offsetLeft + 1, stg.offsetTop + 1, w, h,
             {
                 position: 'absolute',
                 zIndex: ScratchJr.layerTop + 20,
                 visibility: 'hidden'
-            });
+            }
+);
         mask.setAttribute('id', 'spritemask');
         mask.appendChild(spr.outline);
     }

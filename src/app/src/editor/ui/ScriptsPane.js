@@ -8,8 +8,10 @@ import Events from '../../utils/Events';
 import Scroll from './Scroll';
 import Menu from '../blocks/Menu';
 import ScratchAudio from '../../utils/ScratchAudio';
-import {gn, localx, localy, newHTML, isTablet,
-    globalx, globaly, setCanvasSize, getDocumentHeight, frame} from '../../utils/lib';
+import {
+gn, localx, localy, newHTML, isTablet,
+    globalx, globaly, setCanvasSize, getDocumentHeight, frame
+} from '../../utils/lib';
 
 let scroll = undefined;
 let watermark;
@@ -29,8 +31,10 @@ export default class ScriptsPane {
         watermark = newHTML('div', 'watermark', div);
         var h = Math.max(getDocumentHeight(), frame.offsetHeight);
         setCanvasSize(div, div.offsetWidth, h - div.offsetTop);
-        scroll = new Scroll(div, 'scriptscontainer', div.offsetWidth,
-            h - div.offsetTop, ScratchJr.getActiveScript, ScratchJr.getBlocks);
+        scroll = new Scroll(
+div, 'scriptscontainer', div.offsetWidth,
+            h - div.offsetTop, ScratchJr.getActiveScript, ScratchJr.getBlocks
+);
     }
 
     static setActiveScript (sprname) {
@@ -101,9 +105,7 @@ export default class ScriptsPane {
         var b = Events.dragcanvas.owner;
         b.detachBlock();
         //	b.lift();
-        if (Events.dragcanvas.isReporter) {
-            return;
-        }
+        // (no flow caret when dragging a reporter; nested reporters move along below)
         ScratchJr.getActiveScript().owner.prepareCaret(b);
         for (var i = 1; i < sc.dragList.length; i++) {
             b = sc.dragList[i];

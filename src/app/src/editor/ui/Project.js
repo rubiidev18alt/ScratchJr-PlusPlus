@@ -5,12 +5,15 @@ import Palette from './Palette';
 import UI from './UI';
 import Page from '../engine/Page';
 import Sprite from '../engine/Sprite';
+import Vars from '../engine/Vars';
 import iOS from '../../iPad/iOS';
 import IO from '../../iPad/IO';
 import Paint from '../../painteditor/Paint';
 import SVG2Canvas from '../../utils/SVG2Canvas';
-import {frame, gn, newHTML, scaleMultiplier, getIdFor,
-    isAndroid, setProps, setCanvasSize} from '../../utils/lib';
+import {
+frame, gn, newHTML, scaleMultiplier, getIdFor,
+    isAndroid, setProps, setCanvasSize
+} from '../../utils/lib';
 
 let metadata = undefined;
 let mediaCount = -1;
@@ -90,7 +93,7 @@ export default class Project {
         ScratchJr.log('got project metadata', ScratchJr.getTime(), 'sec');
         var data = JSON.parse(str)[0];
         metadata = IO.parseProjectData(data);
-        console.log('----------', metadata)
+        console.log('----------', metadata);
         mediaCount = -1;
         if (metadata.json) {
             Project.loadData(metadata.json, doneProjectLoad);
@@ -327,6 +330,7 @@ export default class Project {
         ScratchJr.log('Project data structures start loading', ScratchJr.getTime(), 'sec');
         mediaCount = 0;
         ScratchJr.stage.pages = [];
+        Vars.load(data.ppvars);
         var pages = data.pages;
         pageid = data.currentPage;
         for (var i = 0; i < pages.length; i++) {
@@ -349,7 +353,7 @@ export default class Project {
     }
 
     static recreateObject (page, name, data, callBack, active) {
-        console.log(data)
+        console.log(data);
         var list = data.scripts;
         //delete data.scripts;
         var spr;
@@ -374,7 +378,7 @@ export default class Project {
             // load scripts
             var sc = gn(name + '_scripts').owner;
             for (var j = 0; j < list.length; j++) {
-                console.log(list[j])
+                console.log(list[j]);
                 sc.recreateStrip(list[j]);
             }
             if (active) {
@@ -492,6 +496,7 @@ export default class Project {
         for (var i = 0; i < ScratchJr.stage.pages.length; i++) {
             obj[ScratchJr.stage.pages[i].id] = ScratchJr.stage.pages[i].encodePage();
         }
+        obj.ppvars = Vars.encode();
         return obj;
     }
 
@@ -506,7 +511,7 @@ export default class Project {
     static encodeStrip (b) {
         var res = [];
         var hasargs = ['playsnd', 'gotopage', 'playusersnd', 'setcolor', 'onmessage', 'message', 'setspeed'];
-        var loops = ['repeat'];
+        var loops = ['repeat', 'if', 'ifelse', 'repeatuntil'];
         var carets = ['caretcmd', 'caretend', 'caretstart'];
         while (b != null) {
             var bt = b.blocktype;
@@ -519,21 +524,43 @@ export default class Project {
                 // Convert repeat carets to actual repeats for the encoding
                 bt = 'repeat';
             }
-            var arg = (b.arg != null) || (hasargs.indexOf(bt) > -1) ? b.getArgValue() : null;
-            if (!arg && (arg != 0)) {
-                arg = 'null';
+            var arg;
+            if (b.def) {
+                // PlusPlus block: one value per argument slot
+                arg = [];
+                for (var i = 0; i < b.args.length; i++) {
+                    arg.push(Project.encodeSlot(b, i));
+                }
+            } else if (b.slotReporters && b.slotReporters[0]) {
+                // legacy block with a nested reporter in its argument
+                arg = ['@rep', Project.encodeStrip(b.slotReporters[0])];
+            } else {
+                arg = (b.arg != null) || (hasargs.indexOf(bt) > -1) ? b.getArgValue() : null;
+                if (!arg && (arg != 0)) {
+                    arg = 'null';
+                }
             }
             var dx = b.div.left / b.scale;
             var dy = b.div.top / b.scale;
             var data = [bt, arg, dx, dy];
             if (loops.indexOf(bt) > -1) {
-                var inside = Project.encodeStrip(b.inside);
-                data.push(inside);
+                data.push(Project.encodeStrip(b.inside));
+                if (b.cShape2) {
+                    data.push(Project.encodeStrip(b.inside2));
+                }
             }
             res.push(data);
             b = b.next;
         }
         return res;
+    }
+
+    static encodeSlot (b, i) {
+        if (b.slotReporters && b.slotReporters[i]) {
+            return ['@rep', Project.encodeStrip(b.slotReporters[i])];
+        }
+        var v = b.args[i].argValue;
+        return (v === null || v === undefined) ? 'null' : v;
     }
 
     /////////////////////////////

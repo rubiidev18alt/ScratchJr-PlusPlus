@@ -24,11 +24,13 @@ import Events from '../../utils/Events';
 import Localization from '../../utils/Localization';
 import ScratchAudio from '../../utils/ScratchAudio';
 import Scripts from '../ui/Scripts';
-import {newHTML, newDiv, newP, gn,
+import {
+newHTML, newDiv, newP, gn,
     setCanvasSizeScaledToWindowDocumentHeight,
     DEGTOR, getIdFor, setProps, isTablet, isiOS,
     isAndroid, fitInRect, scaleMultiplier, setCanvasSize,
-    globaly, globalx, rgbToHex} from '../../utils/lib';
+    globaly, globalx, rgbToHex
+} from '../../utils/lib';
 
 export default class Sprite {
     constructor (attr, whenDone) {
@@ -348,7 +350,18 @@ export default class Sprite {
 
     setHeading (angle) {
         this.angle = angle % 360;
+        if (this.rotStyle == 'left-right') {
+            this.flip = (this.angle > 90) && (this.angle < 270);
+        }
         this.render();
+    }
+
+    // how much of the heading is actually drawn (see the set rotation style block)
+    renderAngle () {
+        if ((this.rotStyle == 'left-right') || (this.rotStyle == 'don\'t rotate')) {
+            return 0;
+        }
+        return this.angle;
     }
 
     setPos (dx, dy) {
@@ -415,7 +428,7 @@ export default class Sprite {
                 dx = this.xcoor - this.cx * this.scale;
                 dy = this.ycoor - this.cy * this.scale;
                 mtx = 'translate3d(' + dx + 'px,' + dy + 'px, 0px)';
-                mtx += ' rotate(' + this.angle + 'deg)';
+                mtx += ' rotate(' + this.renderAngle() + 'deg)';
                 if (this.flip) {
                     mtx += ' scale(-1, 1)';
                 } else {
@@ -442,7 +455,7 @@ export default class Sprite {
             dy = this.ycoor - this.cy;
             mtx = 'translate3d(' + dx + 'px,' + dy + 'px, 0px)';
             if (this.img) {
-                mtx += ' rotate(' + this.angle + 'deg)';
+                mtx += ' rotate(' + this.renderAngle() + 'deg)';
                 if (this.flip) {
                     mtx += 'scale(' + -this.scale + ', ' + this.scale + ')';
                 } else {
@@ -552,8 +565,10 @@ export default class Sprite {
         var max = Math.max(this.outline.width, this.outline.height);
         var w = Math.floor(max * 1.5 * this.scale);
         var h = Math.floor(max * 1.5 * this.scale);
-        return new Rectangle(Math.floor(this.xcoor - w / 2),
-            Math.floor(this.ycoor - h / 2), Math.floor(w), Math.floor(h));
+        return new Rectangle(
+Math.floor(this.xcoor - w / 2),
+            Math.floor(this.ycoor - h / 2), Math.floor(w), Math.floor(h)
+);
     }
 
     //////////////////////////////////////////////////
@@ -1042,7 +1057,7 @@ export default class Sprite {
         }
         var mtx = 'translate3d(0px, 0px, 0px)';
         if (this.img) {
-            mtx += ' rotate(' + this.angle + 'deg)';
+            mtx += ' rotate(' + this.renderAngle() + 'deg)';
             if (this.flip) {
                 mtx += 'scale(' + -1 + ', ' + 1 + ')';
             } else {
@@ -1083,7 +1098,7 @@ export default class Sprite {
         } else {
             var mtx = 'translate3d(' + (this.xcoor - this.cx) + 'px,' + (this.ycoor - this.cy) + 'px, 0px)';
             if (this.img) {
-                mtx += ' rotate(' + this.angle + 'deg)';
+                mtx += ' rotate(' + this.renderAngle() + 'deg)';
                 if (this.flip) {
                     mtx += 'scale(' + -this.scale + ', ' + this.scale + ')';
                 } else {

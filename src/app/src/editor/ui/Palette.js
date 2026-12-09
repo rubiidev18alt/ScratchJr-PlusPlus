@@ -14,9 +14,11 @@ import Rectangle from '../../geom/Rectangle';
 import DrawPath from '../../utils/DrawPath';
 import ScratchAudio from '../../utils/ScratchAudio';
 import Record from './Record';
-import {frame, gn, localx, newHTML, scaleMultiplier, isTablet, newDiv,
+import {
+frame, gn, localx, newHTML, scaleMultiplier, isTablet, newDiv,
     setProps, globalx, localy, globaly, drawScaled, newCanvas,
-    setCanvasSize, hitRect, writeText, getStringSize} from '../../utils/lib';
+    setCanvasSize, hitRect, writeText, getStringSize
+} from '../../utils/lib';
 
 
 let blockscale = 0.75;
@@ -90,8 +92,10 @@ export default class Palette {
             if (ScratchJr.shaking && (ScratchJr.shaking == ths)) {
                 Palette.removeSound(ths);
             } else {
-                Events.startDrag(e, ths, Palette.prepareForDrag,
-                    Palette.dropBlockFromPalette, ScriptsPane.draggingBlock, Palette.showHelp, Palette.startShaking);
+                Events.startDrag(
+e, ths, Palette.prepareForDrag,
+                    Palette.dropBlockFromPalette, ScriptsPane.draggingBlock, Palette.showHelp, Palette.startShaking
+);
             }
         }
         ScratchJr.clearSelection();
@@ -143,6 +147,9 @@ export default class Palette {
         var block = b.owner;
         var help = BlockSpecs.blockDesc(block, ScratchJr.getSprite());
         var str = help[block.blocktype];
+        if (!str && block.def) {
+            str = block.def.desc;
+        }
         if (!str) {
             return;
         }
@@ -212,8 +219,10 @@ export default class Palette {
                 'scale(' + (1 / window.devicePixelRatio) + ') translate(' + (dx + (w / 2)) + 'px, ' + (h / 2) + 'px)'
         });
         Palette.drawBalloon(helpballoon.getContext('2d'), w, h);
-        writeText(ctx, 'bold ' + fontSize + 'px ' + window.Settings.paletteBalloonFont, 'white', label,
-            21 * window.devicePixelRatio * scaleMultiplier, 8 * window.devicePixelRatio * scaleMultiplier);
+        writeText(
+ctx, 'bold ' + fontSize + 'px ' + window.Settings.paletteBalloonFont, 'white', label,
+            21 * window.devicePixelRatio * scaleMultiplier, 8 * window.devicePixelRatio * scaleMultiplier
+);
     }
 
     static hide () {
@@ -280,8 +289,13 @@ export default class Palette {
         Events.dragcanvas.style.zIndex = ScratchJr.dragginLayer;
         Events.dragDiv.appendChild(Events.dragcanvas);
         // Events.dragcanvas.owner.lift();
-        sc.dragList = [Events.dragcanvas.owner];
-        sc.prepareCaret(Events.dragcanvas.owner);
+        var dup = Events.dragcanvas.owner;
+        var kids = dup.collectSlotReporters([]);
+        for (var ki = 0; ki < kids.length; ki++) {
+            Events.dragDiv.appendChild(kids[ki].div);
+        }
+        sc.dragList = sc.findGroup(dup);
+        sc.prepareCaret(dup);
     }
 
     static getBlockNamed (str) {
@@ -367,10 +381,11 @@ export default class Palette {
             if (list[k] == 'space') {
                 dx += 30 * blockscale;
             } else {
-                var newb = Palette.newScaledBlock(pal, list[k],
-                    ((list[k] == 'repeat') ? 0.65 * scaleMultiplier : blockscale), dx, blockdy);
+                var scl = (list[k] == 'repeat') ? 0.65 * scaleMultiplier : blockscale;
+                var newb = Palette.newScaledBlock(pal, list[k], scl, dx, blockdy);
                 newb.lift();
-                dx += betweenblocks;
+                var bw = newb.div.width ? (newb.div.width + 12 * blockscale) : betweenblocks;
+                dx += Math.max(betweenblocks, bw);
             }
         }
         dx += 30;
@@ -378,7 +393,7 @@ export default class Palette {
             Palette.addPagesBlocks(dx);
         }
         if ((n == 3) && (ScratchJr.getSprite().sounds.length > 0)) {
-            Palette.addSoundsBlocks(dxblocks);
+            Palette.addSoundsBlocks(dx);
         }
     }
 
@@ -449,7 +464,8 @@ export default class Palette {
         var div = newDiv(pal, dx, 0, w, h, {
             top: (6 * scaleMultiplier) + 'px'
         });
-        var cnv = newCanvas(div, 0, 0,
+        var cnv = newCanvas(
+div, 0, 0,
             div.offsetWidth * window.devicePixelRatio,
             div.offsetHeight * window.devicePixelRatio,
             {
@@ -495,8 +511,10 @@ export default class Palette {
             pt = null;
         }
         var box = new Rectangle(el.left / scale, el.top / scale, el.offsetWidth / scale, el.offsetHeight / scale);
-        var box2 = new Rectangle(globalx(gn('palette')), globaly(gn('palette')),
-                                 gn('palette').offsetWidth, gn('palette').offsetHeight);
+        var box2 = new Rectangle(
+globalx(gn('palette')), globaly(gn('palette')),
+                                 gn('palette').offsetWidth, gn('palette').offsetHeight
+);
         if ((sc.flowCaret != null) && ((sc.flowCaret.prev != null) ||
             (sc.flowCaret.next != null) || (sc.flowCaret.inside != null))) {
             return 'scripts';
@@ -554,8 +572,10 @@ export default class Palette {
             if (node.nodeName == 'FORM') {
                 continue;
             }
-            var box2 = new Rectangle(globalx(node, node.offsetLeft), globaly(node, node.offsetTop) - dh,
-                node.offsetWidth, node.offsetHeight);
+            var box2 = new Rectangle(
+globalx(node, node.offsetLeft), globaly(node, node.offsetTop) - dh,
+                node.offsetWidth, node.offsetHeight
+);
             var boxi = box1.intersection(box2);
             var a = boxi.width * boxi.height;
             if (a > area) {

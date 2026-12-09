@@ -1,7 +1,19 @@
 import BlockSpecs from './BlockSpecs';
+import BlockDefs from './BlockDefs';
 import BlockArg from './BlockArg';
+import BlockSlot from './BlockSlot';
 import ScratchJr from '../ScratchJr';
+import Prims2 from '../engine/Prims2';
 import {setProps, setCanvasSize, scaleMultiplier} from '../../utils/lib';
+
+let scratchCanvas = null;
+
+function measureCtx () {
+    if (!scratchCanvas) {
+        scratchCanvas = document.createElement('canvas');
+    }
+    return scratchCanvas.getContext('2d');
+}
 
 export default class Block {
     constructor (spec, isPalette, scale) {
@@ -15,8 +27,10 @@ export default class Block {
         this.setBlockshapeFromSpecs(spec, isPalette, scale);
         this.blockshape = document.createElement('canvas');
         setCanvasSize(this.div, this.getWidth() * this.scale, this.getHeight() * this.scale);
-        setCanvasSize(this.blockshape, this.getWidth() * this.scale * window.devicePixelRatio,
-            this.getHeight() * this.scale * window.devicePixelRatio);
+        setCanvasSize(
+this.blockshape, this.getWidth() * this.scale * window.devicePixelRatio,
+            this.getHeight() * this.scale * window.devicePixelRatio
+);
         this.addShadow();
         this.div.appendChild(this.blockshape);
         setProps(this.blockshape.style, {
@@ -31,8 +45,10 @@ export default class Block {
         });
         this.addHighlight();
         this.drawBlock();
-        setCanvasSize(this.div, this.blockshape.width / window.devicePixelRatio,
-            this.blockshape.height / window.devicePixelRatio);
+        setCanvasSize(
+this.div, this.blockshape.width / window.devicePixelRatio,
+            this.blockshape.height / window.devicePixelRatio
+);
         if (this.isCaret) {
             return;
         }
@@ -41,6 +57,9 @@ export default class Block {
     }
 
     getWidth () {
+        if (this.def) {
+            return this.bw;
+        }
         if (this.blocktype == 'repeat') {
             return 176;
         }
@@ -54,6 +73,9 @@ export default class Block {
     }
 
     getHeight () {
+        if (this.def) {
+            return this.bh;
+        }
         if (this.blocktype == 'repeat') {
             return 82;
         }
@@ -61,35 +83,545 @@ export default class Block {
     }
 
     setBlockshapeFromSpecs (spec, isPalette, scale) {
+        if (BlockDefs.isDef(spec)) {
+            this.setNewSpec(spec, isPalette, scale);
+            return;
+        }
+        var [specType, specIcon, specImage, , , , specMin, specMax] = spec;
+        this.def = null;
         this.spec = spec;
-        this.isReporter = (spec[1] == 'reporter');
-        this.blocktype = spec[0];
-        this.icon = spec[1];
-        this.image = spec[2];
+        this.isReporter = (specIcon == 'reporter');
+        this.blocktype = specType;
+        this.icon = specIcon;
+        this.image = specImage;
         this.aStart = (this.blocktype == 'caretstart') || (this.image == BlockSpecs.yellowStart);
         this.anEnd = (this.blocktype == 'caretend')
             || (this.image == BlockSpecs.redEnd)
             || (this.image == BlockSpecs.redEndLong
         );
         this.cShape = (this.blocktype == 'repeat') || (this.blocktype == 'caretrepeat');
+        this.cShape2 = false;
         this.prev = null;
         this.next = null;
         this.inside = null;
+        this.inside2 = null;
         this.isCaret = this.blocktype.indexOf('caret') > -1;
         this.type = 'block';
         this.arg = null;
+        this.args = [];
+        this.slotReporters = [];
         this.daddy = null;
-        this.scale = scale || 1;  
+        this.scale = scale || 1;
         this.repeatCounter = -1;
         this.originalCount = -1;
         this.threads = [];
         this.inpalette = isPalette;
-        this.min = spec[6];
-        this.max = spec[7];
-        this.shadowimg = (this.spec.length < 9) ? null : spec[8];
+        this.min = specMin;
+        this.max = specMax;
+        this.shadowimg = (spec.length < 9) ? null : spec[8];
         this.hrubberband = 0;
         this.vrubberband = 0;
         this.done = false;
+        this.geometryDirty = false;
+    }
+
+    //////////////////////////////////////////
+    // PlusPlus (Scratch-style) blocks
+    /////////////////////////////////////////
+
+    setNewSpec (spec, isPalette, scale) {
+        this.def = spec;
+        this.blocktype = spec.op;
+        this.spec = [spec.op, spec.kind, null, spec.args.length ? spec.args[0].t : null,
+            spec.args.length ? spec.args[0].v : null, null, null, null, null];
+        this.isReporter = (spec.kind == 'rep') || (spec.kind == 'bool');
+        this.icon = null;
+        this.image = null;
+        this.aStart = (spec.kind == 'hat');
+        this.anEnd = (spec.kind == 'cap');
+        this.cShape = (spec.kind == 'cshape') || (spec.kind == 'cshape2');
+        this.cShape2 = (spec.kind == 'cshape2');
+        this.prev = null;
+        this.next = null;
+        this.inside = null;
+        this.inside2 = null;
+        this.isCaret = false;
+        this.type = 'block';
+        this.arg = null;
+        this.args = [];
+        this.slotReporters = new Array(spec.args.length);
+        for (var i = 0; i < this.slotReporters.length; i++) {
+            this.slotReporters[i] = null;
+        }
+        this.daddy = null;
+        this.scale = scale || 1;
+        this.repeatCounter = -1;
+        this.originalCount = -1;
+        this.threads = [];
+        this.inpalette = isPalette;
+        this.min = null;
+        this.max = null;
+        this.shadowimg = null;
+        this.hrubberband = 0;
+        this.vrubberband = 0;
+        this.done = false;
+        this.geometryDirty = false;
+        this.mouthMetrics = {
+h1: 0, w1: 0, h2: 0, w2: 0
+};
+        this.computeNewGeometry();
+    }
+
+    isLabelOnly () {
+        return this.inpalette;
+    }
+
+    labelFont () {
+        return 'bold 13px Verdana';
+    }
+
+    // Split label into segments around '%' placeholders
+    labelSegments () {
+        return String(this.def.label).split('%');
+    }
+
+    computeNewGeometry () {
+        var {def} = this;
+        var ctx = measureCtx();
+        var segs = this.labelSegments();
+        var isRep = this.isReporter;
+        var rowH = isRep ? 30 : 66;
+        var centerY = isRep ? 15 : 33;
+        var slotH = isRep ? 24 : 30;
+        var padL = isRep ? 11 : 12;
+        var padR = isRep ? 11 : 14;
+        var gap = 5;
+        this.slotLayout = [];
+        var x = padL;
+        for (var i = 0; i < segs.length; i++) {
+            if (i > 0) {
+                var sw = this.slotWidthFor(i - 1);
+                this.slotLayout.push({
+                    x: x,
+                    y: centerY - slotH / 2,
+                    w: sw,
+                    h: (def.args[i - 1].t == 'bool') ? slotH : slotH
+                });
+                x += sw + gap;
+            }
+            var seg = segs[i];
+            if (seg.length > 0) {
+                x += ctx.measureText ? this.measureWidth(seg) : 0;
+                if (i < segs.length - 1) {
+                    x += gap;
+                }
+            }
+        }
+        var w = x - gap + padR;
+        var minW = isRep ? 56 : 84;
+        if (w < minW) {
+            w = minW;
+        }
+        // cshapes: width must fit the mouth content too
+        if (this.cShape) {
+            var mm = this.mouthMetrics;
+            var mouthW = 35 + Math.max(mm.w1, mm.w2, 40) + 20;
+            if (w < mouthW) {
+                w = mouthW;
+            }
+        }
+        this.bw = Math.ceil(w);
+        var h = rowH;
+        if (this.cShape) {
+            var mm2 = this.mouthMetrics;
+            h = 49 + mm2.h1 + (this.cShape2 ? (28 + mm2.h2) : 0) + 30;
+            if (this.cShape && this.cShape2 && (mm2.h1 == 0) && (mm2.h2 == 0)) {
+                h = 49 + 28 + 30; // divider shows even with empty mouths
+            }
+        }
+        this.bh = Math.ceil(h);
+    }
+
+    measureWidth (str) {
+        var ctx = measureCtx();
+        ctx.font = this.labelFont();
+        return ctx.measureText(str).width;
+    }
+
+    slotWidthFor (i) {
+        var rep = this.slotReporters[i];
+        if (rep) {
+            return rep.getWidth() + 4;
+        }
+        return this.def.args[i].w;
+    }
+
+    slotGeometry (i) {
+        if (!this.slotLayout || !this.slotLayout[i]) {
+            return null;
+        }
+        return this.slotLayout[i];
+    }
+
+    // per-kind colors
+    shapeColors () {
+        var base = this.def.color;
+        return {
+            fill: base,
+            dark: Block.shadeColor(base, -0.32),
+            light: Block.shadeColor(base, 0.18)
+        };
+    }
+
+    static shadeColor (hex, amt) {
+        var c = hex.replace('#', '');
+        if (c.length == 3) {
+            c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2];
+        }
+        var n = parseInt(c, 16);
+        var r = (n >> 16) & 255;
+        var g = (n >> 8) & 255;
+        var b = n & 255;
+        if (amt >= 0) {
+            r = Math.round(r + (255 - r) * amt);
+            g = Math.round(g + (255 - g) * amt);
+            b = Math.round(b + (255 - b) * amt);
+        } else {
+            r = Math.round(r * (1 + amt));
+            g = Math.round(g * (1 + amt));
+            b = Math.round(b * (1 + amt));
+        }
+        return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+    }
+
+    // Build the outline path for stack blocks (puzzle notches on the sides)
+    stackPath (w, h) {
+        var p = new Path2D();
+        var r = 10;
+        var cy = h / 2;
+        var nr = 7;
+        p.moveTo(r, 0);
+        p.lineTo(w - r, 0);
+        p.arcTo(w, 0, w, r, r);
+        if (!this.anEnd) {
+            // notch cut on the right edge
+            p.lineTo(w, cy - nr - 2);
+            p.arc(w, cy, nr, -Math.PI / 2, Math.PI / 2, true);
+            p.lineTo(w, cy + nr + 2);
+        } else {
+            p.lineTo(w, h - r);
+        }
+        p.arcTo(w, h, w - r, h, r);
+        p.lineTo(r, h);
+        p.arcTo(0, h, 0, h - r, r);
+        if (!this.aStart) {
+            // tab bump on the left edge
+            p.lineTo(0, cy + nr + 2);
+            p.arc(0, cy, nr, Math.PI / 2, -Math.PI / 2, false);
+            p.lineTo(0, cy - nr - 2);
+        } else {
+            p.lineTo(0, r);
+        }
+        p.arcTo(0, 0, r, 0, r);
+        p.closePath();
+        return p;
+    }
+
+    drawNew () {
+        var dpr = window.devicePixelRatio;
+        var s = this.scale * dpr;
+        var w = this.bw;
+        var h = this.bh;
+        this.drawShapeInto(this.blockshape.getContext('2d'), w, h, s, 'normal');
+        if (this.shadow) {
+            this.drawShapeInto(this.shadow.getContext('2d'), w, h, s, 'shadow');
+        }
+        if (this.shine) {
+            this.drawShapeInto(this.shine.getContext('2d'), w, h, s, 'shine');
+        }
+        this.done = true;
+    }
+
+    drawShapeInto (ctx, w, h, s, mode) {
+        ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+        ctx.save();
+        ctx.setTransform(s, 0, 0, s, 0, 0);
+        var cols = this.shapeColors();
+        var grad = ctx.createLinearGradient(0, 0, 0, h);
+        var fill;
+        if (mode == 'shadow') {
+            fill = 'rgba(0,0,0,0.32)';
+        } else if (mode == 'shine') {
+            fill = 'rgba(255,255,255,0.55)';
+        } else {
+            grad.addColorStop(0, cols.light);
+            grad.addColorStop(0.45, cols.fill);
+            grad.addColorStop(1, cols.fill);
+            fill = grad;
+        }
+        ctx.fillStyle = fill;
+        if (this.isReporter && (this.def.kind == 'bool')) {
+            this.drawHexShape(ctx, w, h);
+        } else if (this.isReporter) {
+            this.drawRoundShape(ctx, w, h);
+        } else if (this.cShape) {
+            this.drawCshapeFill(ctx, w, h);
+        } else {
+            this.drawStackFill(ctx, w, h);
+        }
+        if (mode == 'normal') {
+            this.drawLabelsAndSlots(ctx);
+        }
+        ctx.restore();
+    }
+
+    drawStackFill (ctx, w, h) {
+        var p = this.stackPath(w, h);
+        ctx.fill(p);
+        // darker bottom edge
+        ctx.save();
+        ctx.clip(p);
+        ctx.fillStyle = this.shapeColors().dark;
+        ctx.globalAlpha = 0.45;
+        ctx.fillRect(0, h - 5, w, 5);
+        ctx.restore();
+    }
+
+    drawRoundShape (ctx, w, h) {
+        var r = h / 2;
+        var p = new Path2D();
+        p.moveTo(r, 0);
+        p.lineTo(w - r, 0);
+        p.arc(w - r, r, r, -Math.PI / 2, Math.PI / 2, false);
+        p.lineTo(r, h);
+        p.arc(r, r, r, Math.PI / 2, -Math.PI / 2, false);
+        p.closePath();
+        ctx.fill(p);
+    }
+
+    drawHexShape (ctx, w, h) {
+        var k = h * 0.5;
+        var p = new Path2D();
+        p.moveTo(k, 0);
+        p.lineTo(w - k, 0);
+        p.lineTo(w, h / 2);
+        p.lineTo(w - k, h);
+        p.lineTo(k, h);
+        p.lineTo(0, h / 2);
+        p.closePath();
+        ctx.fill(p);
+    }
+
+    drawCshapeFill (ctx, w, h) {
+        var mm = this.mouthMetrics;
+        var mouthTop = 49;
+        var mouthL = 35;
+        var mouthR = w - 20;
+        // header bar
+        this.fillRoundRect(ctx, 0, 0, w, mouthTop + 12, 10);
+        // left rail
+        this.fillRoundRect(ctx, 0, mouthTop, mouthL + 6, h - mouthTop, 8);
+        // right rail
+        this.fillRoundRect(ctx, mouthR - 6, mouthTop, w - mouthR + 6, h - mouthTop, 8);
+        if (this.cShape2) {
+            var d1 = mouthTop + mm.h1;
+            // else divider bar
+            this.fillRoundRect(ctx, 0, d1, w, 28, 8);
+        }
+        // darker bottom edge
+        ctx.fillStyle = this.shapeColors().dark;
+        ctx.globalAlpha = 0.4;
+        ctx.fillRect(0, h - 5, mouthL + 6, 5);
+        ctx.fillRect(mouthR - 6, h - 5, w - mouthR + 6, 5);
+        ctx.globalAlpha = 1;
+    }
+
+    fillRoundRect (ctx, x, y, w, h, r) {
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        r = Math.min(r, w / 2, h / 2);
+        var p = new Path2D();
+        p.moveTo(x + r, y);
+        p.arcTo(x + w, y, x + w, y + h, r);
+        p.arcTo(x + w, y + h, x, y + h, r);
+        p.arcTo(x, y + h, x, y, r);
+        p.arcTo(x, y, x + w, y, r);
+        p.closePath();
+        ctx.fill(p);
+    }
+
+    drawLabelsAndSlots (ctx) {
+        var {def} = this;
+        var segs = this.labelSegments();
+        var font = this.labelFont();
+        ctx.font = font;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        var isRep = this.isReporter;
+        var centerY = isRep ? 15 : 33;
+        var padL = isRep ? 11 : 12;
+        var gap = 5;
+        var x = padL;
+        for (var i = 0; i < segs.length; i++) {
+            if (i > 0) {
+                var lay = this.slotLayout[i - 1];
+                if (def.args[i - 1].t == 'bool') {
+                    this.drawBoolHole(ctx, lay.x, lay.y, lay.w, lay.h);
+                } else if (this.inpalette) {
+                    this.drawSlotValue(ctx, lay, i - 1);
+                }
+                x = lay.x + lay.w + gap;
+            }
+            var seg = segs[i];
+            if (seg.length > 0) {
+                ctx.fillStyle = 'rgba(0,0,0,0.25)';
+                ctx.fillText(seg, x + 0.7, centerY + 0.7);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillText(seg, x, centerY);
+                x += this.measureWidth(seg);
+                if (i < segs.length - 1) {
+                    x += gap;
+                }
+            }
+        }
+        if (this.cShape2) {
+            // "else" label on the divider
+            ctx.fillStyle = '#ffffff';
+            ctx.font = this.labelFont();
+            var dy = 49 + this.mouthMetrics.h1 + 14;
+            ctx.fillText('else', 12, dy);
+        }
+    }
+
+    drawBoolHole (ctx, x, y, w, h) {
+        var k = h * 0.5;
+        var p = new Path2D();
+        p.moveTo(x + k, y);
+        p.lineTo(x + w - k, y);
+        p.lineTo(x + w, y + h / 2);
+        p.lineTo(x + w - k, y + h);
+        p.lineTo(x + k, y + h);
+        p.lineTo(x, y + h / 2);
+        p.closePath();
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.fill(p);
+    }
+
+    drawSlotValue (ctx, lay, i) {
+        // used for palette preview only
+        var v = String(this.def.args[i].v);
+        if (this.def.args[i].t == 'menu') {
+            v = String(this.def.args[i].v);
+        }
+        if (v.length == 0) {
+            return;
+        }
+        ctx.fillStyle = 'rgba(0,0,0,0.25)';
+        ctx.fillRect(lay.x, lay.y, lay.w, lay.h);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 11px Verdana';
+        ctx.textAlign = 'center';
+        ctx.fillText(v, lay.x + lay.w / 2, lay.y + lay.h / 2);
+        ctx.textAlign = 'left';
+        ctx.font = this.labelFont();
+    }
+
+    redrawNew () {
+        this.geometryDirty = false;
+        var oldW = this.bw;
+        var oldH = this.bh;
+        this.computeNewGeometry();
+        var dpr = window.devicePixelRatio;
+        var s = this.scale * dpr;
+        setCanvasSize(this.div, this.bw * this.scale, this.bh * this.scale);
+        setCanvasSize(this.blockshape, this.bw * s, this.bh * s);
+        setProps(this.blockshape.style, {
+            webkitTransform: 'translate(' + (-this.blockshape.width / 2) + 'px, ' +
+                (-this.blockshape.height / 2) + 'px) ' +
+                'scale(' + (1 / window.devicePixelRatio) + ') ' +
+                'translate(' + (this.blockshape.width / 2) + 'px, ' + (this.blockshape.height / 2) + 'px)'
+        });
+        if (this.shadow) {
+            setCanvasSize(this.shadow, this.bw * s, this.bh * s);
+            setProps(this.shadow.style, {
+                webkitTransform: 'translate(' + (-this.shadow.width / 2) + 'px, ' +
+                    (-this.shadow.height / 2) + 'px) ' +
+                    'scale(' + (1 / window.devicePixelRatio) + ') ' +
+                    'translate(' + (this.shadow.width / 2) + 'px, ' + (this.shadow.height / 2) + 'px)'
+            });
+        }
+        if (this.shine) {
+            setCanvasSize(this.shine, this.bw * s, this.bh * s);
+            setProps(this.shine.style, {
+                webkitTransform: 'translate(' + (-this.shine.width / 2) + 'px, ' +
+                    (-this.shine.height / 2) + 'px) ' +
+                    'scale(' + (1 / window.devicePixelRatio) + ') ' +
+                    'translate(' + (this.shine.width / 2) + 'px, ' + (this.shine.height / 2) + 'px)'
+            });
+        }
+        this.drawNew();
+        // reposition the arg fields
+        for (var i = 0; i < this.args.length; i++) {
+            var slot = this.args[i];
+            var lay = this.slotLayout[i];
+            if (slot && slot.div && lay) {
+                setProps(slot.div.style, {
+                    left: lay.x + 'px',
+                    top: lay.y + 'px',
+                    width: lay.w + 'px',
+                    height: lay.h + 'px'
+                });
+            }
+        }
+        return (oldW != this.bw) || (oldH != this.bh);
+    }
+
+    setSlotReporter (i, rep) {
+        var old = this.slotReporters[i];
+        if (old && (old != rep)) {
+            old.daddy = null;
+        }
+        this.slotReporters[i] = rep;
+        if (rep) {
+            rep.daddy = this;
+        }
+        if ((i == 0) && this.arg && this.arg.setReporter) {
+            this.arg.setReporter(rep);
+        }
+        if (this.def && this.args[i]) {
+            if (rep) {
+                this.args[i].attachReporter(rep);
+            } else {
+                this.args[i].detachReporter();
+            }
+        }
+        this.geometryDirty = true;
+    }
+
+    slotReporterAt (i) {
+        return this.slotReporters[i] || null;
+    }
+
+    spriteOf () {
+        var b = this;
+        while (b.daddy) {
+            b = b.daddy;
+        }
+        var p = b.div ? b.div.parentNode : null;
+        return (p && p.owner) ? p.owner.spr : undefined;
+    }
+
+    outDockNum () {
+        if (this.cShape2) {
+            return 3;
+        }
+        return this.cShape ? 2 : 1;
+    }
+
+    isMouthDock (n) {
+        var d = this.resolveDocks()[n];
+        return !!d && ((d[4] == 'inside') || (d[4] == 'inside2'));
     }
 
     addShadow () {
@@ -108,6 +640,9 @@ export default class Block {
             pointerEvents: 'all'
         });
         setCanvasSize(this.shadow, this.blockshape.width, this.blockshape.height);
+        if (this.def) {
+            return;
+        }
         if (!this.shadowimg) {
             return;
         }
@@ -115,13 +650,17 @@ export default class Block {
         var img = this.shadowimg;
         if (!img.complete) {
             img.onload = function () {
-                ctx.drawImage(img, 0, 0, img.width, img.height, 0, 0,
+                ctx.drawImage(
+img, 0, 0, img.width, img.height, 0, 0,
                     img.width * this.scale * window.devicePixelRatio,
-                    img.height * this.scale * window.devicePixelRatio);
+                    img.height * this.scale * window.devicePixelRatio
+);
             };
         } else {
-            ctx.drawImage(img, 0, 0, img.width, img.height, 0, 0,
-                img.width * this.scale * window.devicePixelRatio, img.height * this.scale * window.devicePixelRatio);
+            ctx.drawImage(
+img, 0, 0, img.width, img.height, 0, 0,
+                img.width * this.scale * window.devicePixelRatio, img.height * this.scale * window.devicePixelRatio
+);
         }
     }
 
@@ -134,6 +673,23 @@ export default class Block {
     }
 
     addHighlight () {
+        if (this.def) {
+            this.shine = document.createElement('canvas');
+            this.div.appendChild(this.shine);
+            setCanvasSize(this.shine, this.blockshape.width, this.blockshape.height);
+            setProps(this.shine.style, {
+                position: 'absolute',
+                left: '0px',
+                top: '0px',
+                visibility: 'hidden',
+                webkitTransform: 'translate(' + (-this.blockshape.width / 2) +
+                    'px, ' + (-this.blockshape.height / 2) + 'px) ' +
+                    'scale(' + (1 / window.devicePixelRatio) + ') ' +
+                    'translate(' + (this.blockshape.width / 2) + 'px, ' + (this.blockshape.height / 2) + 'px)',
+                pointerEvents: 'all'
+            });
+            return;
+        }
         var img = this.spec[5];
         if (!img) {
             return;
@@ -155,17 +711,25 @@ export default class Block {
         var ctx = this.shine.getContext('2d');
         if (!img.complete) {
             img.onload = function () {
-                ctx.drawImage(img, 0, 0, img.width, img.height, 0, 0,
+                ctx.drawImage(
+img, 0, 0, img.width, img.height, 0, 0,
                     img.width * this.scale * window.devicePixelRatio,
-                    img.height * this.scale * window.devicePixelRatio);
+                    img.height * this.scale * window.devicePixelRatio
+);
             };
         } else {
-            ctx.drawImage(img, 0, 0, img.width, img.height, 0, 0,
-                img.width * this.scale * window.devicePixelRatio, img.height * this.scale * window.devicePixelRatio);
+            ctx.drawImage(
+img, 0, 0, img.width, img.height, 0, 0,
+                img.width * this.scale * window.devicePixelRatio, img.height * this.scale * window.devicePixelRatio
+);
         }
     }
 
     drawBlock () {
+        if (this.def) {
+            this.drawNew();
+            return;
+        }
         var cnv = this.blockshape;
         var ctx = this.blockshape.getContext('2d');
         ctx.clearRect(0, 0, cnv.width, cnv.height);
@@ -181,9 +745,11 @@ export default class Block {
 
     drawBlockType () {
         var ctx = this.blockshape.getContext('2d');
-        ctx.drawImage(this.image, 0, 0, this.image.width, this.image.height, 0, 0,
+        ctx.drawImage(
+this.image, 0, 0, this.image.width, this.image.height, 0, 0,
             this.image.width * this.scale * window.devicePixelRatio,
-            this.image.height * this.scale * window.devicePixelRatio);
+            this.image.height * this.scale * window.devicePixelRatio
+);
         var icnv = document.createElement('canvas');
         this.blockicon = icnv;
         this.div.appendChild(icnv);
@@ -258,21 +824,33 @@ export default class Block {
 
     drawMyIcon (ctx, dx, dy) {
         var me = this;
-        var icon = this.icon;
+        var {icon} = this;
         if (!icon.complete) {
             icon.onload = function () {
-                ctx.drawImage(icon, 0, 0, icon.width, icon.height,
+                ctx.drawImage(
+icon, 0, 0, icon.width, icon.height,
                     dx, dy, icon.width * me.scale * window.devicePixelRatio,
-                    icon.height * me.scale * window.devicePixelRatio);
+                    icon.height * me.scale * window.devicePixelRatio
+);
             };
         } else {
-            ctx.drawImage(icon, 0, 0, icon.width, icon.height, dx, dy,
+            ctx.drawImage(
+icon, 0, 0, icon.width, icon.height, dx, dy,
                 icon.width * me.scale * window.devicePixelRatio,
-                icon.height * me.scale * window.devicePixelRatio);
+                icon.height * me.scale * window.devicePixelRatio
+);
         }
     }
 
     createArgument () {
+        if (this.def) {
+            for (var i = 0; i < this.def.args.length; i++) {
+                var slot = new BlockSlot(this, i, this.def.args[i]);
+                this.args.push(slot);
+            }
+            this.arg = this.args.length > 0 ? this.args[0] : null;
+            return;
+        }
         if (this.spec[4] == null) {
             return;
         }
@@ -280,14 +858,35 @@ export default class Block {
     }
 
     getArgValue () {
+        if (this.slotReporters && this.slotReporters[0]) {
+            return Prims2.evalValue(this.slotReporters[0], this.spriteOf());
+        }
         if (this.arg == null) {
             return null;
         }
         return this.arg.argValue;
     }
 
+    getArgLiteral () {
+        if (this.arg == null) {
+            return null;
+        }
+        return this.arg.argValue;
+    }
+
+    // evaluate slot i (falls back to the literal when no reporter is plugged)
+    evalSlot (i, spr) {
+        if (this.slotReporters && this.slotReporters[i]) {
+            return Prims2.evalValue(this.slotReporters[i], spr);
+        }
+        if (this.def) {
+            return this.args[i].argValue;
+        }
+        return this.getArgLiteral();
+    }
+
     getSoundName (list) {
-        var val = this.arg.argValue;
+        var val = this.getArgLiteral();
         if (Number(val).toString() == 'NaN') {
             return val;
         }
@@ -298,7 +897,7 @@ export default class Block {
     }
 
     update (spr) {
-        if (this.arg) {
+        if (this.arg && this.arg.update) {
             this.arg.update(spr);
         }
     }
@@ -310,16 +909,38 @@ export default class Block {
         icon.parentNode.removeChild(icon);
         var op = bt;
         var specs = BlockSpecs.defs[op];
+        this.def = null;
         this.setBlockshapeFromSpecs(specs);
         this.drawBlock();
         this.createArgument();
     }
 
     duplicateBlock (dx, dy, spr) {
-        var op = this.blocktype;
-        var specs = BlockSpecs.defs[op];
-        specs[4] = this.getArgValue();
+        var specs;
+        if (this.def) {
+            specs = this.def;
+        } else {
+            specs = BlockSpecs.defs[this.blocktype].concat();
+            specs[4] = this.getArgLiteral();
+        }
         var bbx = new Block(specs, false, scaleMultiplier);
+        // copy argument values and nested reporters
+        if (this.def) {
+            for (var i = 0; i < this.args.length; i++) {
+                bbx.args[i].argValue = this.args[i].argValue;
+                if (this.args[i].reporter) {
+                    var kid = this.args[i].reporter.duplicateBlock(0, 0, spr);
+                    bbx.setSlotReporter(i, kid);
+                    bbx.geometryDirty = true;
+                }
+            }
+        } else if (this.slotReporters[0]) {
+            var kid2 = this.slotReporters[0].duplicateBlock(0, 0, spr);
+            bbx.setSlotReporter(0, kid2);
+        }
+        if (this.def) {
+            bbx.redrawNew();
+        }
         setProps(bbx.div.style, {
             position: 'absolute',
             left: '0px',
@@ -330,27 +951,135 @@ export default class Block {
         return bbx;
     }
 
+    // collect all blocks nested in argument slots (for dragging/saving)
+    collectSlotReporters (res) {
+        res = res || [];
+        for (var i = 0; i < this.slotReporters.length; i++) {
+            var rep = this.slotReporters[i];
+            if (rep) {
+                res.push(rep);
+                rep.collectSlotReporters(res);
+            }
+        }
+        return res;
+    }
+
     resolveDocks () {
+        if (this.def) {
+            return this.resolveDocksNew();
+        }
         var w = this.getWidth();
         var h = this.getHeight();
+        var docks = [];
         if (this.aStart) {
-            return [['start', true, 0, h / 2], ['flow', false, w - this.notchSize(), h / 2]];
+            docks.push(['start', true, 0, h / 2, 'prev']);
+            docks.push(['flow', false, w - this.notchSize(), h / 2, 'next']);
+        } else if (this.anEnd) {
+            docks.push(['flow', true, 0, h / 2, 'prev']);
+            docks.push(['changestate', false, w - 3, h / 2, 'next']);
+        } else if (this.isReporter) {
+            docks.push(['input', true, 0, 0, 'prev']);
+            docks.push(['input', false, w - this.notchSize(), h / 2, 'next']);
+        } else if (this.cShape) {
+            var cy = this.blockshape.height / this.scale / window.devicePixelRatio - 33;
+            docks.push(['flow', true, 0, cy, 'prev']);
+            docks.push(['flow', false, 35, cy, 'inside']);
+            docks.push(['flow', false, w - this.notchSize(), cy, 'next']);
+        } else {
+            docks.push(['flow', true, 0, h / 2, 'prev']);
+            docks.push(['flow', false, w - this.notchSize(), h / 2, 'next']);
         }
-        if (this.anEnd) {
-            return [['flow', true, 0, h / 2], ['changestate', false, w - 3, h / 2]];
+        // literal argument slot accepts reporter blocks
+        if (this.arg && ((this.arg.argType == 'n') || (this.arg.argType == 't'))) {
+            var cx = (this.blocktype == 'repeat') ? (w - 42) : 36;
+            var cy2 = (this.blocktype == 'repeat') ? (h - 20) : 65;
+            docks.push(['input', true, cx, cy2, 'slot:0']);
         }
-        if (this.isReporter) {
-            return [['input', true, 0, 0], ['input', false, w - this.notchSize(), h / 2]];
+        return docks;
+    }
+
+    resolveDocksNew () {
+        var w = this.bw;
+        var docks = [];
+        if (this.aStart) {
+            docks.push(['start', true, 0, 33, 'prev']);
+        } else {
+            docks.push(['flow', true, 0, 33, 'prev']);
         }
         if (this.cShape) {
-            return [['flow', true, 0, this.blockshape.height / this.scale / window.devicePixelRatio - 33],
-                ['flow', false, 35, this.blockshape.height / this.scale / window.devicePixelRatio - 33],
-                ['flow', false, this.blockshape.width / this.scale / window.devicePixelRatio - this.notchSize() - 1,
-                    this.blockshape.height / this.scale / window.devicePixelRatio - 33]];
+            var mouthTop = 49;
+            docks.push(['flow', false, 35, mouthTop + 33, 'inside']);
+            if (this.cShape2) {
+                docks.push(['flow', false, 35, mouthTop + this.mouthMetrics.h1 + 28 + 33, 'inside2']);
+            }
         }
-        
-        return [['flow', true, 0, h / 2], ['flow', false, w - this.notchSize(), h / 2]];
-        
+        if (this.anEnd) {
+            docks.push(['changestate', false, w - 3, 33, 'next']);
+        } else {
+            docks.push(['flow', false, w - 11, 33, 'next']);
+        }
+        for (var i = 0; i < this.def.args.length; i++) {
+            var lay = this.slotLayout[i];
+            if (!lay) {
+                continue;
+            }
+            var t = (this.def.args[i].t == 'bool') ? 'bool' : 'input';
+            docks.push([t, true, lay.x + lay.w / 2, lay.y + lay.h / 2, 'slot:' + i]);
+        }
+        return docks;
+    }
+
+    getMyDock (dockn) {
+        var d = this.resolveDocks()[dockn];
+        if (!d) {
+            return null;
+        }
+        var t = d[4];
+        if (t == 'prev') {
+            return this.prev;
+        }
+        if (t == 'next') {
+            return this.next;
+        }
+        if (t == 'inside') {
+            return this.inside;
+        }
+        if (t == 'inside2') {
+            return this.inside2;
+        }
+        if ((typeof t == 'string') && (t.indexOf('slot:') == 0)) {
+            return this.slotReporterAt(Number(t.substring(5)));
+        }
+        return null;
+    }
+
+    setMyDock (dockn, you) {
+        var d = this.resolveDocks()[dockn];
+        if (!d) {
+            return;
+        }
+        var t = d[4];
+        if (t == 'prev') {
+            this.prev = you;
+        } else if (t == 'next') {
+            this.next = you;
+        } else if (t == 'inside') {
+            this.inside = you;
+        } else if (t == 'inside2') {
+            this.inside2 = you;
+        } else if ((typeof t == 'string') && (t.indexOf('slot:') == 0)) {
+            this.setSlotReporter(Number(t.substring(5)), you);
+        }
+    }
+
+    getMyDockNum (you) {
+        var docks = this.resolveDocks();
+        for (var i = 0; i < docks.length; i++) {
+            if (this.getMyDock(i) == you) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     notchSize () {
@@ -362,13 +1091,26 @@ export default class Block {
     /////////////////////////////////////////
 
     connectBlock (myn, you, yourn) {
+        var yourdock = you.resolveDocks()[yourn];
+        if (yourdock && ((yourdock[0] == 'input') || (yourdock[0] == 'bool'))) {
+            // a reporter dropped into an argument slot
+            var old = you.getMyDock(yourn);
+            if (old && (old != this)) {
+                old.detachFromSlot();
+            }
+            this.prev = null;
+            this.next = null;
+            you.setMyDock(yourn, this);
+            this.daddy = you;
+            return;
+        }
         if (this.isConnectedAfterFirst(myn, you, yourn)) {
             return;
         }
         this.connectLast(myn, you, yourn);
         this.setMyDock(myn, you);
         you.setMyDock(yourn, this);
-        if (this.cShape && (myn == 1) && this.inside.findLast().anEnd) {
+        if (this.cShape && (myn == 1) && this.inside && this.inside.findLast().anEnd) {
             var theend = this.inside.findLast();
             theend.prev.next = null;
             var last = this.findLast();
@@ -377,26 +1119,21 @@ export default class Block {
         }
     }
 
-    getMyDock (dockn) {
-        var myprops = this.cShape ? ['prev', 'inside', 'next'] : ['prev', 'next'];
-        return this[myprops[dockn]];
-    }
-
-    setMyDock (dockn, you) {
-        var myprops = this.cShape ? ['prev', 'inside', 'next'] : ['prev', 'next'];
-        this[myprops[dockn]] = you;
-    }
-
-    getMyDockNum (you) {
-        var connections = this.cShape ? [this.prev, this.inside, this.next] : [this.prev, this.next];
-        return connections.indexOf(you);
+    detachFromSlot () {
+        if (this.daddy) {
+            var n = this.daddy.getMyDockNum(this);
+            if (n >= 0) {
+                this.daddy.setMyDock(n, null);
+            }
+            this.daddy = null;
+        }
     }
 
     isConnectedAfterFirst (myn, you) {
         if (myn == 0) {
             return false;
         }
-        var prev = you.prev;
+        var {prev} = you;
         if (prev == null) {
             return false;
         }
@@ -454,15 +1191,18 @@ export default class Block {
     }
 
     detachBlock () {
+        if (this.daddy) {
+            this.detachFromSlot();
+            return;
+        }
         var you = this.prev;
         if (you == null) {
             return;
         }
         this.prev = null;
-        if ((you.cShape) && (you.inside == this)) {
-            you.inside = null;
-        } else {
-            you.next = null;
+        var n = you.getMyDockNum(this);
+        if (n >= 0) {
+            you.setMyDock(n, null);
         }
     }
 
@@ -484,6 +1224,10 @@ export default class Block {
     // Repeat size 176 by 82
 
     redrawRepeat () {
+        if (this.def) {
+            this.redrawNew();
+            return;
+        }
         this.redrawShape(this.blockshape, this.image);
         if (this.blocktype.indexOf('caret') < 0) {
             this.redrawShape(this.shadow, this.shadowimg);
@@ -501,13 +1245,17 @@ export default class Block {
     }
 
     redrawShape (cnv, img) {
-        setCanvasSize(this.div,
+        setCanvasSize(
+this.div,
             (92 + this.hrubberband + 84) * this.scale,
-            (100 + this.vrubberband) * this.scale);
+            (100 + this.vrubberband) * this.scale
+);
         var scaleAndRatio = this.scale * window.devicePixelRatio;
-        setCanvasSize(cnv,
+        setCanvasSize(
+cnv,
             (92 + this.hrubberband + 84) * scaleAndRatio,
-            (82 + this.vrubberband) * scaleAndRatio);
+            (82 + this.vrubberband) * scaleAndRatio
+);
         setProps(cnv.style, {
             webkitTransform: 'translate(' + (-cnv.width / 2) + 'px, ' + (-cnv.height / 2) + 'px) ' +
                 'scale(' + (1 / window.devicePixelRatio) + ') ' +
@@ -517,19 +1265,29 @@ export default class Block {
         // top line
         ctx.drawImage(img, 0, 0, 92, 29, 0, 0, 92 * scaleAndRatio, 29 * scaleAndRatio);
         ctx.drawImage(img, 92, 0, 1, 29, 92 * scaleAndRatio, 0, this.hrubberband * scaleAndRatio, 29 * scaleAndRatio);
-        ctx.drawImage(img, 93, 0, img.width - 93, 29,
-            92 * scaleAndRatio + this.hrubberband * scaleAndRatio, 0, 83 * scaleAndRatio, 29 * scaleAndRatio);
+        ctx.drawImage(
+img, 93, 0, img.width - 93, 29,
+            92 * scaleAndRatio + this.hrubberband * scaleAndRatio, 0, 83 * scaleAndRatio, 29 * scaleAndRatio
+);
 
         // height streach
         ctx.drawImage(img, 0, 29, 92, 1, 0, 29 * scaleAndRatio, 92 * scaleAndRatio, this.vrubberband * scaleAndRatio);
-        ctx.drawImage(img, 93, 29, img.width - 93, 1,
+        ctx.drawImage(
+img, 93, 29, img.width - 93, 1,
             92 * scaleAndRatio + this.hrubberband * scaleAndRatio,
-            29 * scaleAndRatio, 83 * scaleAndRatio, this.vrubberband * scaleAndRatio);
+            29 * scaleAndRatio, 83 * scaleAndRatio, this.vrubberband * scaleAndRatio
+);
 
         // bottom
-        ctx.drawImage(img, 0, 29, 45, 53, 0, 29 * scaleAndRatio + this.vrubberband * scaleAndRatio,
-            45 * scaleAndRatio, 53 * scaleAndRatio);
-        ctx.drawImage(img, 93, 29, img.width - 93, 53, 92 * scaleAndRatio + this.hrubberband * scaleAndRatio,
-            29 * scaleAndRatio + this.vrubberband * scaleAndRatio, 83 * scaleAndRatio, 53 * scaleAndRatio);
+        ctx.drawImage(
+img, 0, 29, 45, 53, 0, 29 * scaleAndRatio + this.vrubberband * scaleAndRatio,
+            45 * scaleAndRatio, 53 * scaleAndRatio
+);
+        ctx.drawImage(
+img, 93, 29, img.width - 93, 53, 92 * scaleAndRatio + this.hrubberband * scaleAndRatio,
+            29 * scaleAndRatio + this.vrubberband * scaleAndRatio, 83 * scaleAndRatio, 53 * scaleAndRatio
+);
     }
 }
+
+

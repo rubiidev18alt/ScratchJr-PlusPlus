@@ -242,6 +242,9 @@ class ElectronDesktopInterface {
         //https://medium.com/@Jeff_Duke_io/working-with-html5-audio-in-electron-645b2d2202bd
 
         try {
+            // honor the volume blocks (set volume / change volume)
+            let vol = (typeof window.scratchJrVolume == 'number') ? window.scratchJrVolume : 1.0;
+            audioElement.volume = Math.max(0, Math.min(1, 0.8 * vol));
             let playPromise = audioElement.play();
 
             // In browsers that don’t yet support this functionality,
