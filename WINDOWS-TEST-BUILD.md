@@ -1,14 +1,22 @@
-# ScratchJr Windows test build — 2026-12-09 (build 3)
+# ScratchJr Windows test build — 2026-12-09 (build 4)
 
 ## Download
 
-**https://github.com/rubiidev18alt/ScratchJr-PlusPlus/releases/download/win-test-3/ScratchJr-win64-1.5.5.zip**
+**https://github.com/rubiidev18alt/ScratchJr-PlusPlus/releases/download/win-test-4/ScratchJr-win64-1.5.5.zip**
 
-(Release page: https://github.com/rubiidev18alt/ScratchJr-PlusPlus/releases/tag/win-test-3 — 115.4 MB)
+(Release page: https://github.com/rubiidev18alt/ScratchJr-PlusPlus/releases/tag/win-test-4 — 115.4 MB)
 
-> Build 2 (`win-test-2`) is broken — it crashed on startup with
-> “Couldn't find preset react” (missing Babel presets in the package) and is
-> marked as such on the releases page. Use build 3.
+> Older builds: `win-test-2` is broken (startup crash) and marked as such.
+> `win-test-3` works but still has the old block look. Use build 4.
+
+## What's new in build 4
+
+- **Blocks now look like real ScratchJr blocks**: flat colour fill with a
+  darker outline, white line-art icons instead of word labels, and white
+  pill arguments (bottom-right on command blocks, inline on reporters).
+- Fixed menus that mix fixed entries with live ones: **point towards /
+  go to / touching / distance to** now list the other sprites correctly.
+- All "Algoritmika" branding removed — the app is titled plain **ScratchJr**.
 
 ## Run it
 
