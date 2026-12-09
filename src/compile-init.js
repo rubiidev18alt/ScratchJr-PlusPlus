@@ -23,4 +23,19 @@ app.setName(pkg.productName || pkg.name);
 app.setVersion(pkg.version);
 
 // productionMode=false: compile on the fly with the .compilerc settings.
-require('electron-compile').init(appRoot, path.join(__dirname, 'main.js'), false);
+// If boot fails (e.g. a compiler can't resolve), record the error next to the
+// app as crash.log before rethrowing so electron still shows its error dialog.
+try {
+    require('electron-compile').init(appRoot, path.join(__dirname, 'main.js'), false);
+} catch (e) {
+    try {
+        require('fs').writeFileSync(
+            path.join(__dirname, '..', 'crash.log'),
+            String((e && e.stack) || e) + '\n'
+        );
+    } catch (ignored) {
+        // best effort
+    }
+    console.error(e);
+    throw e;
+}
