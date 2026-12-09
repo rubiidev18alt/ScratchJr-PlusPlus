@@ -2,6 +2,7 @@ import BlockSpecs from './BlockSpecs';
 import BlockDefs from './BlockDefs';
 import BlockArg from './BlockArg';
 import BlockSlot from './BlockSlot';
+import BlockIcons from './BlockIcons';
 import ScratchJr from '../ScratchJr';
 import Prims2 from '../engine/Prims2';
 import {setProps, setCanvasSize, scaleMultiplier} from '../../utils/lib';
@@ -187,59 +188,67 @@ h1: 0, w1: 0, h2: 0, w2: 0
 
     computeNewGeometry () {
         var {def} = this;
-        var ctx = measureCtx();
-        var segs = this.labelSegments();
         var isRep = this.isReporter;
-        var rowH = isRep ? 30 : 66;
-        var centerY = isRep ? 15 : 33;
-        var slotH = isRep ? 24 : 30;
-        var padL = isRep ? 11 : 12;
-        var padR = isRep ? 11 : 14;
-        var gap = 5;
         this.slotLayout = [];
-        var x = padL;
-        for (var i = 0; i < segs.length; i++) {
-            if (i > 0) {
-                var sw = this.slotWidthFor(i - 1);
+        var w = 0;
+        if (isRep) {
+            // glyph at the left, args inline after it
+            var x = 34;
+            for (var i = 0; i < def.args.length; i++) {
+                var sw = this.slotWidthFor(i);
                 this.slotLayout.push({
-                    x: x,
-                    y: centerY - slotH / 2,
-                    w: sw,
-                    h: (def.args[i - 1].t == 'bool') ? slotH : slotH
-                });
-                x += sw + gap;
+x: x, y: 3, w: sw, h: 24
+});
+                x += sw + 5;
             }
-            var seg = segs[i];
-            if (seg.length > 0) {
-                x += ctx.measureText ? this.measureWidth(seg) : 0;
-                if (i < segs.length - 1) {
-                    x += gap;
-                }
+            w = (def.args.length > 0) ? (x - 5 + 10) : 62;
+            if (w < 56) {
+                w = 56;
             }
+            this.bw = Math.ceil(w);
+            this.bh = 30;
+            return;
         }
-        var w = x - gap + padR;
-        var minW = isRep ? 56 : 84;
-        if (w < minW) {
-            w = minW;
-        }
-        // cshapes: width must fit the mouth content too
         if (this.cShape) {
+            // glyph on the header bar, args on the header right of it
+            var x2 = 50;
+            for (var j = 0; j < def.args.length; j++) {
+                var sw2 = this.slotWidthFor(j);
+                this.slotLayout.push({
+x: x2, y: 25 - 15, w: sw2, h: 30
+});
+                x2 += sw2 + 6;
+            }
+            w = (def.args.length > 0) ? (x2 - 6 + 14) : 84;
             var mm = this.mouthMetrics;
-            var mouthW = 35 + Math.max(mm.w1, mm.w2, 40) + 20;
+            var mouthW = 41 + Math.max(mm.w1, mm.w2, 40) + 26;
             if (w < mouthW) {
                 w = mouthW;
             }
-        }
-        this.bw = Math.ceil(w);
-        var h = rowH;
-        if (this.cShape) {
-            var mm2 = this.mouthMetrics;
-            h = 49 + mm2.h1 + (this.cShape2 ? (28 + mm2.h2) : 0) + 30;
-            if (this.cShape && this.cShape2 && (mm2.h1 == 0) && (mm2.h2 == 0)) {
-                h = 49 + 28 + 30; // divider shows even with empty mouths
+            this.bw = Math.ceil(w);
+            var h = 49 + mm.h1 + (this.cShape2 ? (28 + mm.h2) : 0) + 30;
+            if (this.cShape2 && (mm.h1 == 0) && (mm.h2 == 0)) {
+                h = 49 + 28 + 30;
             }
+            this.bh = Math.ceil(h);
+            return;
         }
-        this.bh = Math.ceil(h);
+        // command / hat / cap: glyph on top, arg pills along the bottom
+        var rowW = 0;
+        for (var k = 0; k < def.args.length; k++) {
+            rowW += this.slotWidthFor(k) + (k > 0 ? 5 : 0);
+        }
+        w = Math.max(84, Math.max(44, rowW) + 24);
+        this.bw = Math.ceil(w);
+        this.bh = 66;
+        var x3 = (this.bw - rowW) / 2;
+        for (var m = 0; m < def.args.length; m++) {
+            var sw3 = this.slotWidthFor(m);
+            this.slotLayout.push({
+x: x3, y: 40, w: sw3, h: 22
+});
+            x3 += sw3 + 5;
+        }
     }
 
     measureWidth (str) {
@@ -263,13 +272,12 @@ h1: 0, w1: 0, h2: 0, w2: 0
         return this.slotLayout[i];
     }
 
-    // per-kind colors
+    // per-kind colors (fill + darker outline, like the legacy block SVGs)
     shapeColors () {
         var base = this.def.color;
         return {
             fill: base,
-            dark: Block.shadeColor(base, -0.32),
-            light: Block.shadeColor(base, 0.18)
+            border: Block.shadeColor(base, -0.30)
         };
     }
 
@@ -294,20 +302,21 @@ h1: 0, w1: 0, h2: 0, w2: 0
         return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
     }
 
-    // Build the outline path for stack blocks (puzzle notches on the sides)
+    // Build the outline path for stack blocks. Notch anatomy matches the
+    // legacy SVGs: left edge = inny (cut), right edge = outty (bump), at y=33.
     stackPath (w, h) {
         var p = new Path2D();
         var r = 10;
-        var cy = h / 2;
+        var ny = 33;
         var nr = 7;
         p.moveTo(r, 0);
         p.lineTo(w - r, 0);
         p.arcTo(w, 0, w, r, r);
         if (!this.anEnd) {
-            // notch cut on the right edge
-            p.lineTo(w, cy - nr - 2);
-            p.arc(w, cy, nr, -Math.PI / 2, Math.PI / 2, true);
-            p.lineTo(w, cy + nr + 2);
+            // outty bump on the right edge
+            p.lineTo(w, ny - nr - 2);
+            p.arc(w, ny, nr, -Math.PI / 2, Math.PI / 2, false);
+            p.lineTo(w, ny + nr);
         } else {
             p.lineTo(w, h - r);
         }
@@ -315,10 +324,9 @@ h1: 0, w1: 0, h2: 0, w2: 0
         p.lineTo(r, h);
         p.arcTo(0, h, 0, h - r, r);
         if (!this.aStart) {
-            // tab bump on the left edge
-            p.lineTo(0, cy + nr + 2);
-            p.arc(0, cy, nr, Math.PI / 2, -Math.PI / 2, false);
-            p.lineTo(0, cy - nr - 2);
+            // inny cut on the left edge
+            p.lineTo(0, ny + nr);
+            p.arc(0, ny, nr, Math.PI / 2, -Math.PI / 2, true);
         } else {
             p.lineTo(0, r);
         }
@@ -346,60 +354,57 @@ h1: 0, w1: 0, h2: 0, w2: 0
         ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
         ctx.save();
         ctx.setTransform(s, 0, 0, s, 0, 0);
-        var cols = this.shapeColors();
-        var grad = ctx.createLinearGradient(0, 0, 0, h);
-        var fill;
+        var p = this.buildShapePath(w, h);
         if (mode == 'shadow') {
-            fill = 'rgba(0,0,0,0.32)';
+            ctx.fillStyle = 'rgba(0,0,0,0.32)';
+            ctx.fill(p, 'evenodd');
         } else if (mode == 'shine') {
-            fill = 'rgba(255,255,255,0.55)';
+            ctx.fillStyle = 'rgba(255,255,255,0.55)';
+            ctx.fill(p, 'evenodd');
         } else {
-            grad.addColorStop(0, cols.light);
-            grad.addColorStop(0.45, cols.fill);
-            grad.addColorStop(1, cols.fill);
-            fill = grad;
-        }
-        ctx.fillStyle = fill;
-        if (this.isReporter && (this.def.kind == 'bool')) {
-            this.drawHexShape(ctx, w, h);
-        } else if (this.isReporter) {
-            this.drawRoundShape(ctx, w, h);
-        } else if (this.cShape) {
-            this.drawCshapeFill(ctx, w, h);
-        } else {
-            this.drawStackFill(ctx, w, h);
-        }
-        if (mode == 'normal') {
-            this.drawLabelsAndSlots(ctx);
+            // flat fill + darker outline, like the legacy ScratchJr block SVGs
+            var cols = this.shapeColors();
+            ctx.fillStyle = cols.fill;
+            ctx.fill(p, 'evenodd');
+            ctx.lineWidth = 2;
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = cols.border;
+            ctx.stroke(p);
+            this.drawGlyphAndFields(ctx);
         }
         ctx.restore();
     }
 
-    drawStackFill (ctx, w, h) {
-        var p = this.stackPath(w, h);
-        ctx.fill(p);
-        // darker bottom edge
-        ctx.save();
-        ctx.clip(p);
-        ctx.fillStyle = this.shapeColors().dark;
-        ctx.globalAlpha = 0.45;
-        ctx.fillRect(0, h - 5, w, 5);
-        ctx.restore();
+    buildShapePath (w, h) {
+        if (this.cShape) {
+            return this.cshapePath(w, h);
+        }
+        if (this.def.kind == 'bool') {
+            return this.hexPath(w, h);
+        }
+        if (this.isReporter) {
+            return this.roundPath(w, h);
+        }
+        return this.stackPath(w, h);
     }
 
-    drawRoundShape (ctx, w, h) {
-        var r = h / 2;
+    roundPath (w, h) {
         var p = new Path2D();
+        var r = 8;
         p.moveTo(r, 0);
         p.lineTo(w - r, 0);
-        p.arc(w - r, r, r, -Math.PI / 2, Math.PI / 2, false);
+        p.arcTo(w, 0, w, r, r);
+        p.lineTo(w, h - r);
+        p.arcTo(w, h, w - r, h, r);
         p.lineTo(r, h);
-        p.arc(r, r, r, Math.PI / 2, -Math.PI / 2, false);
+        p.arcTo(0, h, 0, h - r, r);
+        p.lineTo(0, r);
+        p.arcTo(0, 0, r, 0, r);
         p.closePath();
-        ctx.fill(p);
+        return p;
     }
 
-    drawHexShape (ctx, w, h) {
+    hexPath (w, h) {
         var k = h * 0.5;
         var p = new Path2D();
         p.moveTo(k, 0);
@@ -409,88 +414,109 @@ h1: 0, w1: 0, h2: 0, w2: 0
         p.lineTo(k, h);
         p.lineTo(0, h / 2);
         p.closePath();
-        ctx.fill(p);
+        return p;
     }
 
-    drawCshapeFill (ctx, w, h) {
-        var mm = this.mouthMetrics;
-        var mouthTop = 49;
-        var mouthL = 35;
-        var mouthR = w - 20;
-        // header bar
-        this.fillRoundRect(ctx, 0, 0, w, mouthTop + 12, 10);
-        // left rail
-        this.fillRoundRect(ctx, 0, mouthTop, mouthL + 6, h - mouthTop, 8);
-        // right rail
-        this.fillRoundRect(ctx, mouthR - 6, mouthTop, w - mouthR + 6, h - mouthTop, 8);
-        if (this.cShape2) {
-            var d1 = mouthTop + mm.h1;
-            // else divider bar
-            this.fillRoundRect(ctx, 0, d1, w, 28, 8);
-        }
-        // darker bottom edge
-        ctx.fillStyle = this.shapeColors().dark;
-        ctx.globalAlpha = 0.4;
-        ctx.fillRect(0, h - 5, mouthL + 6, 5);
-        ctx.fillRect(mouthR - 6, h - 5, w - mouthR + 6, 5);
-        ctx.globalAlpha = 1;
-    }
-
-    fillRoundRect (ctx, x, y, w, h, r) {
-        if (w <= 0 || h <= 0) {
-            return;
-        }
-        r = Math.min(r, w / 2, h / 2);
+    // C-shape outline: header + two legs, mouth open at the bottom.
+    // For if/else the first mouth is a closed inner slot (evenodd).
+    cshapePath (w, h) {
         var p = new Path2D();
-        p.moveTo(x + r, y);
-        p.arcTo(x + w, y, x + w, y + h, r);
-        p.arcTo(x + w, y + h, x, y + h, r);
-        p.arcTo(x, y + h, x, y, r);
-        p.arcTo(x, y, x + w, y, r);
+        var r = 10;
+        var ny = 33;
+        var nr = 7;
+        var mouthTop = 49;
+        var mL = 41;
+        var mR = w - 26;
+        // outer boundary, clockwise from top-left
+        p.moveTo(r, 0);
+        p.lineTo(w - r, 0);
+        p.arcTo(w, 0, w, r, r);
+        p.lineTo(w, ny - nr - 2);
+        p.arc(w, ny, nr, -Math.PI / 2, Math.PI / 2, false);
+        p.lineTo(w, ny + nr);
+        p.lineTo(w, h - 5);
+        p.arcTo(w, h, w - 5, h, 5);
+        // bottom of the right leg, up into the mouth
+        p.lineTo(mR + 5, h);
+        p.arcTo(mR, h, mR, h - 5, 5);
+        if (this.cShape2) {
+            var d1 = 49 + this.mouthMetrics.h1 + 28;
+            p.lineTo(mR, d1 + 2);
+            p.arcTo(mR, d1, mR - 2, d1, 2);
+            p.lineTo(mL + 2, d1);
+            p.arcTo(mL, d1, mL, d1 + 2, 2);
+        } else {
+            p.lineTo(mR, mouthTop + 2);
+            p.arcTo(mR, mouthTop, mR - 2, mouthTop, 2);
+            p.lineTo(mL + 2, mouthTop);
+            p.arcTo(mL, mouthTop, mL, mouthTop + 2, 2);
+        }
+        // down the inner edge of the left leg
+        p.lineTo(mL, h - 5);
+        p.arcTo(mL, h, mL - 5, h, 5);
+        p.lineTo(r, h);
+        p.arcTo(0, h, 0, h - r, r);
+        p.lineTo(0, ny + nr);
+        p.arc(0, ny, nr, Math.PI / 2, -Math.PI / 2, true);
+        p.lineTo(0, r);
+        p.arcTo(0, 0, r, 0, r);
         p.closePath();
-        ctx.fill(p);
+        if (this.cShape2) {
+            var top = mouthTop;
+            var bot = 49 + this.mouthMetrics.h1;
+            if (bot - top > 8) {
+                // upper mouth as a closed inner slot
+                p.moveTo(mL + 2, top);
+                p.lineTo(mR - 2, top);
+                p.arcTo(mR, top, mR, top + 2, 2);
+                p.lineTo(mR, bot - 2);
+                p.arcTo(mR, bot, mR - 2, bot, 2);
+                p.lineTo(mL + 2, bot);
+                p.arcTo(mL, bot, mL, bot - 2, 2);
+                p.lineTo(mL, top + 2);
+                p.arcTo(mL, top, mL + 2, top, 2);
+                p.closePath();
+            }
+        }
+        return p;
     }
 
-    drawLabelsAndSlots (ctx) {
+    drawGlyphAndFields (ctx) {
         var {def} = this;
-        var segs = this.labelSegments();
-        var font = this.labelFont();
-        ctx.font = font;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
         var isRep = this.isReporter;
-        var centerY = isRep ? 15 : 33;
-        var padL = isRep ? 11 : 12;
-        var gap = 5;
-        var x = padL;
-        for (var i = 0; i < segs.length; i++) {
-            if (i > 0) {
-                var lay = this.slotLayout[i - 1];
-                if (def.args[i - 1].t == 'bool') {
-                    this.drawBoolHole(ctx, lay.x, lay.y, lay.w, lay.h);
-                } else if (this.inpalette) {
-                    this.drawSlotValue(ctx, lay, i - 1);
-                }
-                x = lay.x + lay.w + gap;
+        var icon = BlockIcons.forOp(def.op);
+        ctx.textBaseline = 'middle';
+        if (icon) {
+            if (isRep) {
+                BlockIcons.draw(ctx, icon, 18, 15, 20, '#ffffff');
+            } else if (this.cShape) {
+                BlockIcons.draw(ctx, icon, 25, 24, 27, '#ffffff');
+            } else {
+                BlockIcons.draw(ctx, icon, this.bw / 2, 23, 33, '#ffffff');
             }
-            var seg = segs[i];
-            if (seg.length > 0) {
-                ctx.fillStyle = 'rgba(0,0,0,0.25)';
-                ctx.fillText(seg, x + 0.7, centerY + 0.7);
-                ctx.fillStyle = '#ffffff';
-                ctx.fillText(seg, x, centerY);
-                x += this.measureWidth(seg);
-                if (i < segs.length - 1) {
-                    x += gap;
-                }
+        } else {
+            // fallback: white label text
+            ctx.font = this.labelFont();
+            ctx.textAlign = 'center';
+            var cx = isRep ? 18 : this.bw / 2;
+            ctx.fillText(String(def.label).replace(/%/g, ' ').trim() || def.op, cx, isRep ? 15 : 22);
+        }
+        for (var i = 0; i < def.args.length; i++) {
+            var lay = this.slotLayout[i];
+            if (!lay) {
+                continue;
+            }
+            if (def.args[i].t == 'bool') {
+                this.drawBoolHole(ctx, lay.x, lay.y, lay.w, lay.h);
+            } else if (this.inpalette) {
+                this.drawSlotValue(ctx, lay, i);
             }
         }
         if (this.cShape2) {
-            // "else" label on the divider
             ctx.fillStyle = '#ffffff';
             ctx.font = this.labelFont();
-            var dy = 49 + this.mouthMetrics.h1 + 14;
-            ctx.fillText('else', 12, dy);
+            ctx.textAlign = 'left';
+            ctx.fillText('else', 12, 49 + this.mouthMetrics.h1 + 14);
         }
     }
 
@@ -504,27 +530,39 @@ h1: 0, w1: 0, h2: 0, w2: 0
         p.lineTo(x + k, y + h);
         p.lineTo(x, y + h / 2);
         p.closePath();
-        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.fillStyle = '#ffffff';
         ctx.fill(p);
+        ctx.lineWidth = 1.6;
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#B0B3B6';
+        ctx.stroke(p);
     }
 
     drawSlotValue (ctx, lay, i) {
-        // used for palette preview only
+        // palette preview pill: white rounded-full, dark grey bold text
         var v = String(this.def.args[i].v);
-        if (this.def.args[i].t == 'menu') {
-            v = String(this.def.args[i].v);
-        }
         if (v.length == 0) {
             return;
         }
-        ctx.fillStyle = 'rgba(0,0,0,0.25)';
-        ctx.fillRect(lay.x, lay.y, lay.w, lay.h);
+        var r = lay.h / 2;
+        var p = new Path2D();
+        p.moveTo(lay.x + r, lay.y);
+        p.arcTo(lay.x + lay.w, lay.y, lay.x + lay.w, lay.y + lay.h, r);
+        p.arcTo(lay.x + lay.w, lay.y + lay.h, lay.x, lay.y + lay.h, r);
+        p.arcTo(lay.x, lay.y + lay.h, lay.x, lay.y, r);
+        p.arcTo(lay.x, lay.y, lay.x + lay.w, lay.y, r);
+        p.closePath();
         ctx.fillStyle = '#ffffff';
+        ctx.fill(p);
+        ctx.lineWidth = 1.6;
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#B0B3B6';
+        ctx.stroke(p);
+        ctx.fillStyle = '#57585A';
         ctx.font = 'bold 11px Verdana';
         ctx.textAlign = 'center';
-        ctx.fillText(v, lay.x + lay.w / 2, lay.y + lay.h / 2);
+        ctx.fillText(v, lay.x + lay.w / 2, lay.y + lay.h / 2 + 0.5);
         ctx.textAlign = 'left';
-        ctx.font = this.labelFont();
     }
 
     redrawNew () {

@@ -113,8 +113,27 @@ export default class Menu {
     static resolveChoices (slot) {
         var ch = slot.slotDef.choices;
         if (Array.isArray(ch)) {
-            return ch;
+            // expand dynamic markers mixed into a static list
+            var out = [];
+            for (var j = 0; j < ch.length; j++) {
+                if ((ch[j] == 'sprites') || (ch[j] == 'vars') || (ch[j] == 'keys')
+                    || (ch[j] == 'pages') || (ch[j] == 'msgs') || (ch[j] == 'sounds')) {
+                    var expanded = Menu.expandMarker(ch[j], slot);
+                    for (var k = 0; k < expanded.length; k++) {
+                        if (out.indexOf(expanded[k]) < 0) {
+                            out.push(expanded[k]);
+                        }
+                    }
+                } else {
+                    out.push(ch[j]);
+                }
+            }
+            return out;
         }
+        return Menu.expandMarker(ch, slot);
+    }
+
+    static expandMarker (ch, slot) {
         var spr = slot.spriteOf();
         switch (ch) {
         case 'sprites': {

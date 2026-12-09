@@ -1139,9 +1139,9 @@ PlusPlus (Scratch-style) block argument slots, menus and prompts
     margin: 0px;
     padding: 0px;
     border: 2px solid #c0c2c3;
-    color: #77787b;
-    -webkit-border-radius: 6px;
-    border-radius: 6px;
+    color: #57585A;
+    -webkit-border-radius: 12px;
+    border-radius: 12px;
     background: #ffffff;
     pointer-events: all;
     -webkit-transform: translateZ(0);
@@ -1186,7 +1186,7 @@ PlusPlus (Scratch-style) block argument slots, menus and prompts
     text-align: left;
     padding-left: 8px;
     width: 65%;
-    color: #55565a;
+    color: #57585A;
 }
 
 .pp-numfield.on,
@@ -1237,7 +1237,7 @@ PlusPlus (Scratch-style) block argument slots, menus and prompts
 }
 
 .pp-menuitem {
-    color: #55565a;
+    color: #57585A;
     font-family: Verdana;
     font-size: 11px;
     line-height: 22px;
