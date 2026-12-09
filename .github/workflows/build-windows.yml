@@ -28,13 +28,26 @@ jobs:
         shell: pwsh
         run: ./scripts/package-windows.ps1
 
-      - name: Commit release zip
+      - name: Publish GitHub release
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          New-Item -ItemType Directory -Force release | Out-Null
-          Move-Item -Force dist\ScratchJr-win64-*.zip release\
-          git add release
-          git commit -m "chore: build Windows release [skip ci]"
-          git push
+          $zip = Get-ChildItem dist\ScratchJr-win64-*.zip | Select-Object -First 1
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tag = "win-test-$env:GITHUB_RUN_NUMBER"
+          $notes = @"
+          ScratchJr Desktop $version - Windows 64-bit test build.
+
+          Includes the new Scratch-style blocks (nested reporters, sensing,
+          operators, variables) added in this branch.
+
+          1. Download and extract ScratchJr-win64-$version.zip anywhere
+          2. Run ScratchJr.exe
+
+          If Windows SmartScreen shows a warning (the build is not code-signed),
+          click 'More info' -> 'Run anyway'.
+          "@
+          gh release create $tag $zip.FullName --prerelease `
+            --title "ScratchJr Windows test build ($env:GITHUB_RUN_NUMBER)" `
+            --notes $notes
