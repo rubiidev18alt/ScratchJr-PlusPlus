@@ -1,16 +1,22 @@
-# ScratchJr Windows test build — 2026-12-09 (build 4)
+# ScratchJr Windows test build — 2026-12-09 (build 5)
 
 ## Download
 
-**https://github.com/rubiidev18alt/ScratchJr-PlusPlus/releases/download/win-test-4/ScratchJr-win64-1.5.5.zip**
+**https://github.com/rubiidev18alt/ScratchJr-PlusPlus/releases/download/win-test-5/ScratchJr-win64-1.5.5.zip**
 
-(Release page: https://github.com/rubiidev18alt/ScratchJr-PlusPlus/releases/tag/win-test-4 — 115.4 MB)
+(Release page: https://github.com/rubiidev18alt/ScratchJr-PlusPlus/releases/tag/win-test-5 — 116 MB)
 
 > Older builds: `win-test-2` is broken (startup crash) and marked as such.
-> `win-test-3` works but still has the old block look. Use build 4.
+> `win-test-3` has the old block look; `win-test-4` has old icons/logo.
+> Use build 5.
 
-## What's new in build 4
+## What's new in build 5
 
+- **Real ScratchJr branding, marked ScratchJr++**: the app icon is now the
+  real ScratchJr cat with two sticker pluses (was an unrelated "A" logo),
+  and the splash screen shows the real ScratchJr wordmark with the same
+  two pluses (was a non-ScratchJr wordmark). Installer animation updated
+  to match.
 - **Blocks now look like real ScratchJr blocks**: flat colour fill with a
   darker outline, white line-art icons instead of word labels, and white
   pill arguments (bottom-right on command blocks, inline on reporters).
