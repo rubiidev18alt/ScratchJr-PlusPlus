@@ -8,8 +8,10 @@ import BlockSpecs from '../blocks/BlockSpecs';
 import ScriptsPane from './ScriptsPane';
 import Events from '../../utils/Events';
 import ScratchAudio from '../../utils/ScratchAudio';
-import {gn, newHTML, setCanvasSize, setProps,
-    localx, localy, scaleMultiplier, hit3DRect, isTablet} from '../../utils/lib';
+import {
+gn, newHTML, setCanvasSize, setProps,
+    localx, localy, scaleMultiplier, hit3DRect, isTablet
+} from '../../utils/lib';
 
 export default class Scripts {
     constructor (spr) {
@@ -61,12 +63,20 @@ export default class Scripts {
         ScratchJr.clearSelection();
         if (target.nodeName == 'H3') {
             ScratchJr.blur();
+            if (target.owner && target.owner.pressMenu) {
+                target.owner.pressMenu(e);
+                return;
+            }
             ScratchJr.editArg(e, target);
             return;
         }
 
         if (target.firstChild && target.firstChild.nodeName == 'H3') {
             ScratchJr.blur();
+            if (target.firstChild.owner && target.firstChild.owner.pressMenu) {
+                target.firstChild.owner.pressMenu(e);
+                return;
+            }
             ScratchJr.editArg(e, target.firstChild);
             return;
         }
@@ -95,8 +105,10 @@ export default class Scripts {
             // It seems to have been checking if the drag was on the invisible shadow of the repeat block
             // It's not clear to me why we would want this, and seems functional without it. -- TM
             //if ((ths.owner.blocktype == "repeat") && !hitTest(ths.childNodes[1], pixel)) continue;
-            Events.startDrag(e, ths, ScriptsPane.prepareToDrag,
-                ScriptsPane.dropBlock, ScriptsPane.draggingBlock, ScriptsPane.runBlock);
+            Events.startDrag(
+e, ths, ScriptsPane.prepareToDrag,
+                ScriptsPane.dropBlock, ScriptsPane.draggingBlock, ScriptsPane.runBlock
+);
             return;
         }
         ScriptsPane.dragBackground(e);
@@ -134,14 +146,20 @@ export default class Scripts {
         if (!b.inside) {
             return;
         }
-        var you = b.inside;
-        while (you != null) {
-            var p = you.div.parentNode;
-            p.appendChild(you.div);
-            if (you.cShape) {
-                this.sendToBack(you);
+        var lists = [b.inside];
+        if (b.inside2) {
+            lists.push(b.inside2);
+        }
+        for (var li = 0; li < lists.length; li++) {
+            var you = lists[li];
+            while (you != null) {
+                var p = you.div.parentNode;
+                p.appendChild(you.div);
+                if (you.cShape) {
+                    this.sendToBack(you);
+                }
+                you = you.next;
             }
-            you = you.next;
         }
         this.layout(b);
     }
@@ -162,11 +180,11 @@ export default class Scripts {
             this.snapToDock(res, me, 0, drag);
             return;
         }
-        res = this.findClosest(this.available(last.cShape ? 2 : 1, last, drag), last);
-        if (!this.isValid(last, res, last.cShape ? 2 : 1)) {
+        res = this.findClosest(this.available(last.outDockNum(), last, drag), last);
+        if (!this.isValid(last, res, last.outDockNum())) {
             return;
         }
-        this.snapToDock(res, last, last.cShape ? 2 : 1, drag);
+        this.snapToDock(res, last, last.outDockNum(), drag);
     }
 
     snapCshape (drag) {
@@ -177,17 +195,25 @@ export default class Scripts {
             this.snapToDock(res, me, 0, drag);
             return;
         }
-        var allowInside = me.isCaret ? (this.dragList[0].inside == null) : (me.inside == null);
-        if (allowInside) {
-            res = this.findClosest(this.available(1, me, drag), me);
-            if (this.isValid(me, res, 1)) {
-                this.snapToDock(res, me, 1, drag);
+        // try each empty mouth
+        var docks = me.resolveDocks();
+        for (var m = 1; m < docks.length; m++) {
+            if (!me.isMouthDock(m)) {
+                continue;
+            }
+            if (me.getMyDock(m) != null) {
+                continue;
+            }
+            res = this.findClosest(this.available(m, me, drag), me);
+            if (this.isValid(me, res, m)) {
+                this.snapToDock(res, me, m, drag);
                 return;
             }
         }
-        res = this.findClosest(this.available(2, last, drag), last);
-        if (this.isValid(me, res, 2)) {
-            this.snapToDock(res, last, 2, drag);
+        var outn = me.outDockNum();
+        res = this.findClosest(this.available(outn, last, drag), last);
+        if (this.isValid(me, res, outn)) {
+            this.snapToDock(res, last, outn, drag);
         }
     }
 
@@ -196,11 +222,10 @@ export default class Scripts {
             return false;
         }
         var you = res[0];
-        var yourn = res[1];
         if (res[2] > 30) {
             return false;
         }
-        if (me.cShape && (myn == 1) && you.anEnd) {
+        if (me.cShape && me.isMouthDock(myn) && you.anEnd) {
             return false;
         }
         if (me.anEnd && (you.next != null)) {
@@ -210,7 +235,7 @@ export default class Scripts {
             return false;
         } // a strip starting with a start cannot be inserted between 2 blocks
         if ((myn == 0) && me.findLast().anEnd &&
-            (((you.blocktype == 'repeat') && (yourn == 1)) || this.insideCShape(you))) {
+            (((you.cShape) && you.isMouthDock(res[1])) || this.insideCShape(you))) {
             return false;
         }
         if (me.findLast().anEnd && (you.next != null)) {
@@ -218,6 +243,16 @@ export default class Scripts {
         }
         if (me.findLast().anEnd && you.findLast().anEnd) {
             return false;
+        }
+        // don't replace a reporter that already fills a slot
+        if (you.isMouthDock) {
+            var yourdock = you.resolveDocks()[res[1]];
+            if (yourdock && ((yourdock[0] == 'input') || (yourdock[0] == 'bool'))) {
+                var old = you.getMyDock(res[1]);
+                if (old && (old != me)) {
+                    return true;
+                }
+            }
         }
         return true;
     }
@@ -231,7 +266,7 @@ export default class Scripts {
                 return false;
             }
             var docknum = next.getMyDockNum(you);
-            if (next.cShape && (docknum == 1)) {
+            if (next.cShape && next.isMouthDock(docknum)) {
                 return true;
             }
             you = next;
@@ -279,9 +314,6 @@ export default class Scripts {
                 continue;
             }
             if (you.isCaret) {
-                continue;
-            }
-            if (you.isReporter) {
                 continue;
             }
             if (you.div.style.visibility == 'hidden') {
@@ -342,24 +374,106 @@ export default class Scripts {
     }
 
     layout (block) {
-        var first = block.findFirst();
-        this.layoutStrip(first);
+        var top = block;
+        while (top.daddy) {
+            top = top.daddy;
+        }
+        top = top.findFirst();
+        this.layoutStrip(top);
+        this.layoutArgs(top);
     }
 
     layoutStrip (b) {
         while (b != null) {
             if (b.cShape) {
-                this.layoutCshape(b);
+                if (b.def) {
+                    this.layoutNewCshape(b);
+                } else {
+                    this.layoutCshape(b);
+                }
+            } else if (b.def && b.geometryDirty) {
+                b.redrawNew();
             }
+            this.layoutArgs(b);
             this.layoutNextBlock(b);
             b = b.next;
         }
     }
 
+    // reposition the reporter blocks nested in argument slots
+    layoutArgs (b) {
+        if (!b.slotReporters) {
+            return;
+        }
+        var docks = b.resolveDocks();
+        for (var i = 0; i < docks.length; i++) {
+            var t = docks[i][4];
+            if ((typeof t != 'string') || (t.indexOf('slot:') != 0)) {
+                continue;
+            }
+            var rep = b.getMyDock(i);
+            if (!rep) {
+                continue;
+            }
+            if (rep.geometryDirty) {
+                rep.redrawNew();
+            }
+            var bestxy = this.getDockDxDy(b, i, rep, 0);
+            if (bestxy != null) {
+                rep.moveBlock(rep.div.left + bestxy[0], rep.div.top + bestxy[1]);
+            }
+            this.layoutArgs(rep);
+        }
+    }
+
+    // layout for the PlusPlus C-shape blocks (if / if-else / repeat until)
+    layoutNewCshape (b) {
+        if (b.inside) {
+            this.adjustPos(b.inside, 0, b, 1);
+            this.layoutStrip(b.inside);
+            b.mouthMetrics.h1 = this.stripHeight(b.inside, b);
+            b.mouthMetrics.w1 = this.stripWidth(b.inside);
+        } else {
+            b.mouthMetrics.h1 = 0;
+            b.mouthMetrics.w1 = 0;
+        }
+        b.geometryDirty = true;
+        b.redrawNew();
+        if (b.cShape2 && b.inside2) {
+            this.adjustPos(b.inside2, 0, b, 2);
+            this.layoutStrip(b.inside2);
+            b.mouthMetrics.h2 = this.stripHeight(b.inside2, b);
+            b.mouthMetrics.w2 = this.stripWidth(b.inside2);
+            b.redrawNew();
+        } else if (b.cShape2) {
+            b.mouthMetrics.h2 = 0;
+            b.mouthMetrics.w2 = 0;
+        }
+    }
+
+    // height of a horizontal strip in the units of block b
+    stripHeight (first, b) {
+        var last = first;
+        while (last.next != null) {
+            last = last.next;
+        }
+        var top = first.div.top;
+        var bottom = last.div.top + last.getHeight() * last.scale;
+        return Math.max(66, (bottom - top) / b.scale);
+    }
+
+    stripWidth (first) {
+        var last = first;
+        while (last.next != null) {
+            last = last.next;
+        }
+        return (last.div.left + last.getWidth() * last.scale - first.div.left) / first.scale;
+    }
+
     layoutNextBlock (b) {
         if (b.next != null) {
             var you = b.next;
-            var bestxy = this.getDockDxDy(b, b.cShape ? 2 : 1, you, 0);
+            var bestxy = this.getDockDxDy(b, b.outDockNum(), you, 0);
             if (bestxy == null) {
                 return;
             }
@@ -448,7 +562,11 @@ export default class Scripts {
             res.push(b);
             if (b.cShape) {
                 this.findingGroup(res, b.inside);
+                if (b.inside2) {
+                    this.findingGroup(res, b.inside2);
+                }
             }
+            b.collectSlotReporters(res);
             b = b.next;
         }
         return res;
@@ -483,6 +601,9 @@ export default class Scripts {
 
         var res = [];
         for (var n = 0; n < list.length; n++) {
+            if (list[n].daddy) {
+                continue;
+            }
             if (list[n].prev == null) res.push(list[n]);
         }
         return res;
@@ -543,6 +664,9 @@ export default class Scripts {
     ///////////////////////////////////////////
 
     getCaretType (b) {
+        if (this.dragList[0].isReporter) {
+            return null;
+        }
         if (this.dragList[0].aStart) {
             return 'caretstart';
         }
@@ -633,14 +757,16 @@ export default class Scripts {
     recreateStrip (list) {
         var res = [];
         var b = null;
-        var loops = ['repeat'];
+        var loops = ['repeat', 'if', 'ifelse', 'repeatuntil'];
         for (var i = 0; i < list.length; i++) {
             if (!BlockSpecs.defs[list[i][0]]) {
                 continue;
             }
             switch (list[i][0]) {
             case 'say':
-                list[i][1] = unescape(list[i][1]);
+                if (typeof list[i][1] == 'string') {
+                    list[i][1] = unescape(list[i][1]);
+                }
                 break;
             case 'gotopage':
                 var n = ScratchJr.stage.pages.indexOf(this.spr.page);
@@ -665,12 +791,25 @@ export default class Scripts {
             var cb = this.recreateBlock(list[i]);
             res.push(cb);
             if (loops.indexOf(cb.blocktype) > -1) {
-                var strip = this.recreateStrip(list[i][4]);
-                if (strip.length > 0) {
-                    cb.inside = strip[0];
-                    strip[0].prev = cb;
+                if (list[i][4]) {
+                    var strip = this.recreateStrip(list[i][4]);
+                    if (strip.length > 0) {
+                        cb.inside = strip[0];
+                        strip[0].prev = cb;
+                    }
                 }
-                cb.redrawRepeat();
+                if (cb.cShape2 && list[i][5]) {
+                    var strip2 = this.recreateStrip(list[i][5]);
+                    if (strip2.length > 0) {
+                        cb.inside2 = strip2[0];
+                        strip2[0].prev = cb;
+                    }
+                }
+                if (cb.def) {
+                    cb.geometryDirty = true;
+                } else {
+                    cb.redrawRepeat();
+                }
             }
             if (b) {
                 cb.prev = b;
@@ -691,14 +830,39 @@ export default class Scripts {
 
     recreateBlock (data) {
         var op = data[0];
-        var val = data[1] == 'null' ? null : data[1];
+        var val = (data[1] == 'null') ? null : data[1];
         var dx = data[2];
         var dy = data[3];
-        var spec = BlockSpecs.defs[op].concat();
-        if (val != null) {
-            spec.splice(4, 1, val);
+        var spec = BlockSpecs.defs[op].concat ? BlockSpecs.defs[op].concat() : BlockSpecs.defs[op];
+        var nested = [];
+        if (spec.concat) {
+            // legacy block with a single argument
+            if (val && Array.isArray(val) && (val[0] == '@rep')) {
+                nested.push({
+                    slot: 0,
+                    rep: this.recreateReporter(val[1])
+                });
+                val = null;
+            }
+            if (val != null) {
+                spec.splice(4, 1, val);
+            }
         }
         var bbx = new Block(spec, false, scaleMultiplier);
+        if (!spec.concat && Array.isArray(val)) {
+            // PlusPlus block: val is the list of slot values
+            for (var i = 0; i < val.length; i++) {
+                var slotval = val[i];
+                if (slotval && Array.isArray(slotval) && (slotval[0] == '@rep')) {
+                    nested.push({
+                        slot: i,
+                        rep: this.recreateReporter(slotval[1])
+                    });
+                } else if (bbx.args[i]) {
+                    bbx.args[i].argValue = (slotval == 'null') ? bbx.args[i].argValue : slotval;
+                }
+            }
+        }
         setProps(bbx.div.style, {
             position: 'absolute',
             left: '0px',
@@ -706,7 +870,25 @@ export default class Scripts {
         });
         bbx.moveBlock(dx * scaleMultiplier, dy * scaleMultiplier);
         this.sc.appendChild(bbx.div);
+        // attach nested reporter blocks
+        for (var k = 0; k < nested.length; k++) {
+            if (nested[k].rep) {
+                bbx.setSlotReporter(nested[k].slot, nested[k].rep);
+            }
+        }
+        if (bbx.def && (nested.length > 0)) {
+            bbx.redrawNew();
+        }
         bbx.update(this.spr);
         return bbx;
+    }
+
+    // recreate a reporter block (and its own nested reporters) from encoded data
+    recreateReporter (list) {
+        if (!list || (list.length == 0)) {
+            return null;
+        }
+        var strip = this.recreateStrip(list);
+        return strip.length > 0 ? strip[0] : null;
     }
 }

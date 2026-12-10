@@ -17,8 +17,10 @@ import Events from '../utils/Events';
 import BlockSpecs from './blocks/BlockSpecs';
 import Runtime from './engine/Runtime';
 import Localization from '../utils/Localization';
-import {libInit, gn, scaleMultiplier, newHTML,
-    isAndroid, isTablet, getUrlVars, CSSTransition3D, frame} from '../utils/lib';
+import {
+libInit, gn, scaleMultiplier, newHTML,
+    isAndroid, isTablet, getUrlVars, CSSTransition3D, frame
+} from '../utils/lib';
 
 let workingCanvas = document.createElement('canvas');
 let workingCanvas2 = document.createElement('canvas');
@@ -619,9 +621,7 @@ export default class ScratchJr {
         var top = pt.y + 55 * scaleMultiplier;
         document.forms.editable.style.top = top + 'px';
         if (isAndroid) {
-            AndroidInterface.scratchjr_setsoftkeyboardscrolllocation(
-                top * window.devicePixelRatio, (top + h) * window.devicePixelRatio
-            );
+            AndroidInterface.scratchjr_setsoftkeyboardscrolllocation(top * window.devicePixelRatio, (top + h) * window.devicePixelRatio);
         }
         document.forms.editable.className = 'textform on';
         ti.value = b.argValue;
@@ -716,9 +716,10 @@ export default class ScratchJr {
 				} else {
 					val += newChar;
 				}
-				if ((Number(val).toString() != 'NaN') && ((Number(val) > 99) || (Number(val) < -99))) {
-					ScratchAudio.sndFX('boing.wav');
-				} else {
+     			var numLimit = (activeFocus && activeFocus.numLimit) ? activeFocus.numLimit : 99;
+     			if ((Number(val).toString() != 'NaN') && ((Number(val) > numLimit) || (Number(val) < -numLimit))) {
+     				ScratchAudio.sndFX('boing.wav');
+     			} else {
 					activeFocus.setValue(val);
 
 				}
@@ -749,14 +750,16 @@ export default class ScratchJr {
     static numberClicked (e, ti) {
         var delta = (activeFocus) ? activeFocus.delta : 0;
         if (activeFocus && (activeFocus.type == 'blockarg')) {
-            activeFocus.div.className = 'numfield off';
+            activeFocus.div.classList.remove('on');
+            activeFocus.div.classList.add('off');
             ScratchJr.numEditDone();
         }
         var b = ti.owner; // b is a BlockArg
         activeFocus = b;
         activeFocus.delta = delta;
         b.oldvalue = ti.textContent;
-        activeFocus.div.className = 'numfield on';
+        activeFocus.div.classList.remove('off');
+        activeFocus.div.classList.add('on');
         keypad.className = 'picokeyboard on';
         editfirst = true;
         var p = ti.parentNode.parentNode.owner;
@@ -885,7 +888,8 @@ export default class ScratchJr {
         ScratchJr.numEditDone();
         ScratchJr.resetScroll();
         keypad.className = 'picokeyboard off';
-        activeFocus.div.className = 'numfield off';
+        activeFocus.div.classList.remove('on');
+        activeFocus.div.classList.add('off');
         activeFocus = undefined;
     }
 

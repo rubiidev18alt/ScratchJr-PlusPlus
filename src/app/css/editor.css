@@ -232,14 +232,14 @@ div.frame {
     position: relative;
     margin: ${css_vh(0)};
     z-index: 60;
-    width: ${354 * scaleMultiplier}px;
+    width: ${512 * scaleMultiplier}px;
     height: ${64 * scaleMultiplier}px;
     overflow: hidden;
 }
 
 #blockspalette .categoryselector .catbkg{
     position: relative;
-    width: ${708 * scaleMultiplier}px;
+    width: ${1024 * scaleMultiplier}px;
     height: ${128 * scaleMultiplier}px;
     background: #E9ECF0;
     overflow: hidden;
@@ -247,7 +247,7 @@ div.frame {
 }
 
 .catbkg .catimage{
-    width: ${708 * scaleMultiplier}px;
+    width: ${1024 * scaleMultiplier}px;
     height: ${132 * scaleMultiplier}px;
     background: url('../assets/categories/categoryimage.svg');
     background-size: 100%;
@@ -1114,4 +1114,250 @@ p.textsprite {
     font-weight: bold;
     width: auto;
     -webkit-text-size-adjust: auto;
+}
+
+/*
+PlusPlus (Scratch-style) block argument slots, menus and prompts
+*/
+
+.pp-numfield {
+    position: absolute;
+    margin: 0px;
+    padding: 0px;
+    border: 2px solid #c0c2c3;
+    color: #77787b;
+    -webkit-border-radius: 12px;
+    border-radius: 12px;
+    background: #ffffff;
+    pointer-events: all;
+    -webkit-transform: translateZ(0);
+    box-sizing: border-box;
+}
+
+.pp-textfield {
+    position: absolute;
+    margin: 0px;
+    padding: 0px;
+    border: 2px solid #c0c2c3;
+    color: #57585A;
+    -webkit-border-radius: 12px;
+    border-radius: 12px;
+    background: #ffffff;
+    pointer-events: all;
+    -webkit-transform: translateZ(0);
+    box-sizing: border-box;
+}
+
+.pp-menufield {
+    position: absolute;
+    margin: 0px;
+    padding: 0px;
+    border: 2px solid #c0c2c3;
+    color: #55565a;
+    -webkit-border-radius: 12px;
+    border-radius: 12px;
+    background: #ffffff;
+    pointer-events: all;
+    -webkit-transform: translateZ(0);
+    box-sizing: border-box;
+}
+
+.pp-numfield h3,
+.pp-textfield h3,
+.pp-menufield h3 {
+    margin: 0px;
+    padding: 0px;
+    float: left;
+    text-align: center;
+    color: #77787b;
+    font-family: Verdana;
+    font-size: 11px;
+    font-weight: normal;
+    height: 100%;
+    width: 100%;
+    line-height: 22px;
+    cursor: default;
+    overflow: hidden;
+    white-space: nowrap;
+    -webkit-text-size-adjust: auto;
+}
+
+.pp-menufield h3 {
+    text-align: left;
+    padding-left: 8px;
+    width: 65%;
+    color: #57585A;
+}
+
+.pp-numfield.on,
+.pp-textfield.on,
+.pp-menufield.on {
+    -webkit-box-shadow: 0px 1px 1px rgba(40, 165, 218, 0.5);
+    border: 2px solid #9dc7d5;
+    background: #28A5DA;
+    color: #ffffff;
+}
+
+.pp-numfield.on h3,
+.pp-textfield.on h3,
+.pp-menufield.on h3 {
+    color: #ffffff;
+    font-weight: bold;
+}
+
+.pp-menubtn {
+    position: absolute;
+    right: 3px;
+    top: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 8px;
+    background: #c0c2c3;
+    pointer-events: all;
+    cursor: default;
+}
+
+.pp-menubtn:before {
+    content: '';
+    position: absolute;
+    left: 4px;
+    top: 6px;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 5px solid #ffffff;
+}
+
+.pp-menustyle {
+    background: #ffffff;
+    border: 2px solid #c0c2c3;
+    border-radius: 8px;
+    box-shadow: 0px 3px 8px rgba(0, 0, 0, 0.3);
+    overflow: hidden;
+    pointer-events: all;
+}
+
+.pp-menuitem {
+    color: #57585A;
+    font-family: Verdana;
+    font-size: 11px;
+    line-height: 22px;
+    text-align: center;
+    background: #ffffff;
+    border-radius: 5px;
+    cursor: default;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.pp-menuitem:hover {
+    background: #28A5DA;
+    color: #ffffff;
+}
+
+.pp-varmonitor {
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid #b0b2b5;
+    border-radius: 5px;
+    color: #333333;
+    font-family: Verdana;
+    font-size: 13px;
+    line-height: 22px;
+    text-align: center;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.pp-askbox {
+    position: absolute;
+    left: 40px;
+    bottom: 12px;
+    width: 400px;
+    background: rgba(255, 255, 255, 0.95);
+    border: 2px solid #b0b2b5;
+    border-radius: 10px;
+    padding: 8px;
+    z-index: 50;
+    box-sizing: border-box;
+}
+
+.pp-askq {
+    color: #333333;
+    font-family: Verdana;
+    font-size: 13px;
+    margin-bottom: 5px;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.pp-askinput {
+    width: 320px;
+    height: 24px;
+    border: 2px solid #c0c2c3;
+    border-radius: 6px;
+    font-family: Verdana;
+    font-size: 13px;
+    padding: 2px 5px;
+    box-sizing: border-box;
+    outline: none;
+}
+
+.pp-askbtn {
+    display: inline-block;
+    width: 30px;
+    height: 30px;
+    margin-left: 6px;
+    background: #28A5DA;
+    color: #ffffff;
+    border-radius: 15px;
+    font-family: Verdana;
+    font-size: 16px;
+    line-height: 30px;
+    text-align: center;
+    cursor: default;
+    vertical-align: middle;
+}
+
+.pp-promptback {
+    background: rgba(0, 0, 0, 0.35);
+}
+
+.pp-promptbox {
+    background: #ffffff;
+    border: 2px solid #b0b2b5;
+    border-radius: 10px;
+    padding: 12px;
+    box-sizing: border-box;
+}
+
+.pp-prompttitle {
+    color: #333333;
+    font-family: Verdana;
+    font-size: 13px;
+    margin-bottom: 8px;
+}
+
+.pp-promptinput {
+    width: 100%;
+    height: 26px;
+    border: 2px solid #c0c2c3;
+    border-radius: 6px;
+    font-family: Verdana;
+    font-size: 13px;
+    padding: 2px 5px;
+    box-sizing: border-box;
+    outline: none;
+}
+
+.pp-promptok {
+    margin-top: 10px;
+    width: 60px;
+    height: 26px;
+    background: #28A5DA;
+    color: #ffffff;
+    border-radius: 6px;
+    font-family: Verdana;
+    font-size: 13px;
+    line-height: 26px;
+    text-align: center;
+    cursor: default;
 }

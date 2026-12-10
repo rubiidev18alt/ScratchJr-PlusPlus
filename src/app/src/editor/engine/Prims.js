@@ -2,6 +2,7 @@ import ScratchJr from '../ScratchJr';
 import ScratchAudio from '../../utils/ScratchAudio';
 import Grid from '../ui/Grid';
 import Vector from '../../geom/Vector';
+import Prims2 from './Prims2';
 import {gn} from '../../utils/lib';
 
 let tinterval = 1;
@@ -53,6 +54,8 @@ export default class Prims {
         Prims.table.shrink = Prims.Shrink;
         Prims.table.same = Prims.Same;
         Prims.table.say = Prims.Say;
+        // PlusPlus (Scratch-style) blocks
+        Prims2.register(Prims.table);
     }
 
     static Done (strip) {

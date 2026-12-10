@@ -1,0 +1,53 @@
+name: Build Windows release
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Download Electron runtime
+        shell: pwsh
+        run: |
+          Invoke-WebRequest `
+            -Uri "https://github.com/electron/electron/releases/download/v1.8.2/electron-v1.8.2-win32-x64.zip" `
+            -OutFile "$env:RUNNER_TEMP\electron.zip"
+
+      - name: Build app package
+        shell: pwsh
+        run: ./scripts/package-windows.ps1
+
+      - name: Publish GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $zip = Get-ChildItem dist\ScratchJr-win64-*.zip | Select-Object -First 1
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tag = "win-test-$env:GITHUB_RUN_NUMBER"
+          $notes = @"
+          ScratchJr Desktop $version - Windows 64-bit test build.
+
+          Includes the new Scratch-style blocks (nested reporters, sensing,
+          operators, variables) added in this branch.
+
+          1. Download and extract ScratchJr-win64-$version.zip anywhere
+          2. Run ScratchJr.exe
+
+          If Windows SmartScreen shows a warning (the build is not code-signed),
+          click 'More info' -> 'Run anyway'.
+          "@
+          gh release create $tag $zip.FullName --prerelease `
+            --title "ScratchJr Windows test build ($env:GITHUB_RUN_NUMBER)" `
+            --notes $notes

@@ -1,5 +1,6 @@
 import Localization from '../../utils/Localization';
 import IO from '../../iPad/IO';
+import BlockDefs from './BlockDefs';
 
 let loadCount = 0;
 
@@ -169,18 +170,48 @@ export default class BlockSpecs {
                 BlockSpecs.getImageFrom('assets/categories/StopOn', 'svg'),
                 BlockSpecs.getImageFrom('assets/categories/StopOff', 'svg'),
                 window.Settings.categoryStopColor
+            ],
+            [
+                BlockSpecs.getImageFrom('assets/categories/SensingOn', 'svg'),
+                BlockSpecs.getImageFrom('assets/categories/SensingOff', 'svg'),
+                window.Settings.categorySensingColor || '#5CB1D6'
+            ],
+            [
+                BlockSpecs.getImageFrom('assets/categories/OperatorsOn', 'svg'),
+                BlockSpecs.getImageFrom('assets/categories/OperatorsOff', 'svg'),
+                window.Settings.categoryOperatorsColor || '#59C059'
+            ],
+            [
+                BlockSpecs.getImageFrom('assets/categories/VariablesOn', 'svg'),
+                BlockSpecs.getImageFrom('assets/categories/VariablesOff', 'svg'),
+                window.Settings.categoryVariablesColor || '#FF8C1A'
             ]
         ];
     }
 
 
     static setupPalettesDef () {
-        return [['onflag', 'onclick', 'ontouch', 'onmessage', 'message'],
-            ['forward', 'back', 'up', 'down', 'right', 'left', 'hop', 'home'],
-            ['say', 'space', 'grow', 'shrink', 'same', 'space', 'hide', 'show'],
-            [],
-            ['wait', 'stopmine', 'setspeed', 'repeat'],
-            ['endstack', 'forever']];
+        return [['onflag', 'onclick', 'ontouch', 'onkey', 'onmessage', 'onpageswitch',
+            'space', 'message', 'broadcastnw'],
+            ['forward', 'back', 'up', 'down', 'right', 'left', 'hop', 'home',
+            'space', 'movesteps', 'turncw', 'turnccw', 'pointdir', 'pointtowards',
+            'space', 'gotoxy', 'glidexy', 'goto', 'changex', 'setx', 'changey', 'sety',
+            'space', 'bounce', 'setrotstyle'],
+            ['say', 'sayfor', 'think', 'thinkfor',
+            'space', 'grow', 'shrink', 'same', 'changesize', 'setsize',
+            'space', 'hide', 'show',
+            'space', 'seteffect', 'changeeffect', 'cleareffects', 'gotofront', 'goback',
+            'space', 'nextbackdrop'],
+            ['startsnd', 'stopallsnd', 'space', 'changevol', 'setvol'],
+            ['wait', 'stopmine', 'setspeed', 'repeat',
+            'space', 'if', 'ifelse', 'waituntil', 'repeatuntil', 'stopblock'],
+            ['endstack', 'forever'],
+            ['touching', 'distanceto', 'keypressed', 'mousedown', 'mousex', 'mousey',
+            'space', 'askwait', 'answer', 'timer', 'resettimer', 'current'],
+            ['add', 'sub', 'mul', 'div', 'mod', 'round', 'random',
+            'space', 'lt', 'eq', 'gt', 'and', 'or', 'not',
+            'space', 'join', 'letterof', 'lengthof'],
+            ['setvar', 'changevar', 'showvar', 'hidevar', 'space', 'varreporter']];
     }
 
     ///////////////////////////////
@@ -201,7 +232,7 @@ export default class BlockSpecs {
     ////////////////////////////////
 
     static setupBlocksSpecs () {
-        return {
+        var specs = {
             'onflag': ['onflag', BlockSpecs.getImageFrom('assets/blockicons/greenFlag', 'svg'),
                 BlockSpecs.yellowStart, null, null, BlockSpecs.yellowStartH, null, null, BlockSpecs.startS],
             'onmessage': ['onmessage', getshapes, BlockSpecs.yellowStart, 'm', 'Orange',
@@ -275,6 +306,12 @@ export default class BlockSpecs {
                 BlockSpecs.getImageFrom('assets/blocks/caretcmd', 'svg'), null, null, null, null, null]
 
         };
+        // merge in the PlusPlus (Scratch-style) block definitions
+        var newDefs = BlockDefs.table;
+        for (var key in newDefs) {
+            specs[key] = newDefs[key];
+        }
+        return specs;
     }
 
     static blockDesc (b, spr) {

@@ -2,9 +2,11 @@ import ScratchJr from '../ScratchJr';
 import BlockSpecs from './BlockSpecs';
 import Menu from './Menu';
 import Undo from '../ui/Undo';
-import {setCanvasSize, setProps, writeText, scaleMultiplier,
+import {
+setCanvasSize, setProps, writeText, scaleMultiplier,
     newHTML, newDiv, newCanvas, getStringSize, isTablet,
-    newP, globalx, globaly} from '../../utils/lib';
+    newP, globalx, globaly
+} from '../../utils/lib';
 import Localization from '../../utils/Localization';
 
 /*
@@ -22,6 +24,7 @@ export default class BlockArg {
     constructor (block) {
         this.daddy = block;
         this.type = 'blockarg';
+        this.reporter = null;
         this.argType = block.spec[3];
         switch (this.argType) {
         case 'n':
@@ -53,8 +56,10 @@ export default class BlockArg {
             this.argValue = block.spec[4];
             this.div = this.pageIcon(this.argValue);
             var ctx = block.blockshape.getContext('2d');
-            ctx.drawImage(this.div, 0, 0, this.div.width, this.div.height, 0, 0,
-                this.div.width * block.scale, this.div.height * block.scale);
+            ctx.drawImage(
+this.div, 0, 0, this.div.width, this.div.height, 0, 0,
+                this.div.width * block.scale, this.div.height * block.scale
+);
             break;
         case 's':
             this.argValue = block.spec[4];
@@ -160,8 +165,10 @@ export default class BlockArg {
         ctx = cnv.getContext('2d');
         var font = (12 * window.devicePixelRatio) + 'px ' + window.Settings.blockArgFont;
         var lsize = getStringSize(ctx, font, str).width;
-        writeText(ctx, font, '#77787b', str, h * window.devicePixelRatio - 3,
-            Math.round((w * window.devicePixelRatio - lsize) / 2));
+        writeText(
+ctx, font, '#77787b', str, h * window.devicePixelRatio - 3,
+            Math.round((w * window.devicePixelRatio - lsize) / 2)
+);
         return div;
     }
 
@@ -207,6 +214,17 @@ export default class BlockArg {
         }
         this.argValue = val;
         this.input.textContent = val;
+    }
+
+    // a reporter block plugged into this argument slot
+    setReporter (rep) {
+        this.reporter = rep;
+        if (!this.div) {
+            return;
+        }
+        if ((this.argType == 'n') || (this.argType == 't')) {
+            this.div.style.visibility = rep ? 'hidden' : 'visible';
+        }
     }
 
     isText () {
@@ -256,14 +274,18 @@ export default class BlockArg {
         var scale = this.daddy.scale;
         if (!icon.complete) {
             icon.onload = function () {
-                ctx.drawImage(icon, 0, 0, icon.width, icon.height,
+                ctx.drawImage(
+icon, 0, 0, icon.width, icon.height,
                     0, 0, icon.width * scale * window.devicePixelRatio,
-                    icon.height * scale * window.devicePixelRatio);
+                    icon.height * scale * window.devicePixelRatio
+);
             };
         } else {
-            ctx.drawImage(icon, 0, 0, icon.width, icon.height,
+            ctx.drawImage(
+icon, 0, 0, icon.width, icon.height,
                 0, 0, icon.width * scale * window.devicePixelRatio,
-                icon.height * scale * window.devicePixelRatio);
+                icon.height * scale * window.devicePixelRatio
+);
         }
         return cnv;
     }
@@ -319,22 +341,28 @@ export default class BlockArg {
         b.owner.arg.argValue = c.substring(c.indexOf('_') + 1, c.length);
         var ctx = b.owner.blockicon.getContext('2d');
         b.icon = BlockSpecs.getImageFrom('assets/blockicons/' + c, 'svg');
-        ctx.clearRect(0, 0, 85 * scaleMultiplier * window.devicePixelRatio,
-            66 * scaleMultiplier * window.devicePixelRatio);
+        ctx.clearRect(
+0, 0, 85 * scaleMultiplier * window.devicePixelRatio,
+            66 * scaleMultiplier * window.devicePixelRatio
+);
         if (!b.icon.complete) {
             b.icon.onload = function () {
                 var w = b.icon.width;
                 var h = b.icon.height;
-                ctx.drawImage(b.icon, 0, 0, w, h, 0, 0,
+                ctx.drawImage(
+b.icon, 0, 0, w, h, 0, 0,
                     w * scaleMultiplier * window.devicePixelRatio,
-                    h * scaleMultiplier * window.devicePixelRatio);
+                    h * scaleMultiplier * window.devicePixelRatio
+);
             };
         } else {
             var w = b.icon.width;
             var h = b.icon.height;
-            ctx.drawImage(b.icon, 0, 0, w, h, 0, 0,
+            ctx.drawImage(
+b.icon, 0, 0, w, h, 0, 0,
                 w * scaleMultiplier * window.devicePixelRatio,
-                h * scaleMultiplier * window.devicePixelRatio);
+                h * scaleMultiplier * window.devicePixelRatio
+);
         }
         if (Menu.openMenu) {
             Menu.openMenu.parentNode.removeChild(Menu.openMenu);
@@ -358,8 +386,10 @@ export default class BlockArg {
         b.owner.arg.argValue = BlockSpecs.speeds.indexOf(c);
         var ctx = b.owner.blockicon.getContext('2d');
         b.icon = BlockSpecs.getImageFrom('assets/blockicons/' + c, 'svg');
-        ctx.clearRect(0, 0, 64 * scaleMultiplier * window.devicePixelRatio,
-            64 * scaleMultiplier * window.devicePixelRatio);
+        ctx.clearRect(
+0, 0, 64 * scaleMultiplier * window.devicePixelRatio,
+            64 * scaleMultiplier * window.devicePixelRatio
+);
         // On Android 4.2, clearRect does not work right away. Need to tickle the DOM
         b.owner.blockicon.style.display = 'none';
         //b.owner.blockicon.offsetHeight;
@@ -368,14 +398,18 @@ export default class BlockArg {
             b.icon.onload = function () {
                 var w = b.icon.width;
                 var h = b.icon.height;
-                ctx.drawImage(b.icon, 0, 0, w, h, 0, 0,
-                    w * scaleMultiplier * window.devicePixelRatio, h * scaleMultiplier * window.devicePixelRatio);
+                ctx.drawImage(
+b.icon, 0, 0, w, h, 0, 0,
+                    w * scaleMultiplier * window.devicePixelRatio, h * scaleMultiplier * window.devicePixelRatio
+);
             };
         } else {
             var w = b.icon.width;
             var h = b.icon.height;
-            ctx.drawImage(b.icon, 0, 0, w, h, 0, 0,
-                w * scaleMultiplier * window.devicePixelRatio, h * scaleMultiplier * window.devicePixelRatio);
+            ctx.drawImage(
+b.icon, 0, 0, w, h, 0, 0,
+                w * scaleMultiplier * window.devicePixelRatio, h * scaleMultiplier * window.devicePixelRatio
+);
         }
         if (Menu.openMenu) {
             Menu.openMenu.parentNode.removeChild(Menu.openMenu);
@@ -460,7 +494,9 @@ export default class BlockArg {
         this.div = this.pageIcon(num);
         var block = this.daddy;
         var ctx = block.blockshape.getContext('2d');
-        ctx.drawImage(this.div, 0, 0, this.div.width, this.div.height, 0, 0,
-            this.div.width * block.scale, this.div.height * block.scale);
+        ctx.drawImage(
+this.div, 0, 0, this.div.width, this.div.height, 0, 0,
+            this.div.width * block.scale, this.div.height * block.scale
+);
     }
 }
